@@ -291,7 +291,7 @@ window.addEventListener('pointerdown', () => {
 });
 
 // BUZÓN DE DUDAS (FORMSPREE)
-const FORMSPREE_ENDPOINT = "https://formspree.io/f/xzegyyzb";
+const FORMSPREE_ENDPOINT = "https://formspree.io/f/xdezyyej";
 
 const dudasFab = document.getElementById('dudasFab');
 const dudasPanel = document.getElementById('dudasPanel');
@@ -339,7 +339,7 @@ dudasForm?.addEventListener('submit', async e => {
 
     dudasForm.reset();
     dudasStatus.style.color = '#0d9488';
-    dudasStatus.textContent = '¡Duda enviada! Te llegará al correo.';
+    dudasStatus.textContent = '¡Duda enviada! le llegará al correo a tu profesor.';
   } catch {
     dudasStatus.style.color = '#dc2626';
     dudasStatus.textContent = 'No se pudo enviar. Revisa tu enlace de Formspree.';
