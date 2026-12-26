@@ -264,3 +264,28 @@ document.querySelectorAll('[data-ear]').forEach(b=>b.onclick=()=>{
   else{ earNow=0; earMsg.textContent='Era '+earType; }
   earStreak.textContent=earNow;
 });
+// FOOTER: estado del motor de audio + volver arriba + atajos
+document.getElementById('backToTop')?.addEventListener('click', () => {
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+document.querySelectorAll('.footer-tags [data-jump]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    if (typeof goTab === 'function') goTab(chip.dataset.jump);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
+
+function refreshFooterAudioStatus() {
+  const led = document.getElementById('footerAudioLed');
+  const txt = document.getElementById('footerAudioText');
+  if (!led || !txt) return;
+  if (typeof ctx !== 'undefined' && ctx && ctx.state === 'running') {
+    led.classList.add('active');
+    txt.textContent = 'Web Audio activo · 440Hz';
+  }
+}
+
+window.addEventListener('pointerdown', () => {
+  setTimeout(refreshFooterAudioStatus, 120);
+});
