@@ -289,3 +289,62 @@ function refreshFooterAudioStatus() {
 window.addEventListener('pointerdown', () => {
   setTimeout(refreshFooterAudioStatus, 120);
 });
+
+// BUZÓN DE DUDAS (FORMSPREE)
+const FORMSPREE_ENDPOINT = "https://formspree.io/f/xzegyyzb";
+
+const dudasFab = document.getElementById('dudasFab');
+const dudasPanel = document.getElementById('dudasPanel');
+const dudasClose = document.getElementById('dudasClose');
+const dudasForm = document.getElementById('dudasForm');
+const dudasSend = document.getElementById('dudasSend');
+const dudasStatus = document.getElementById('dudasStatus');
+
+function setDudasOpen(open) {
+  dudasPanel.classList.toggle('open', open);
+  dudasFab.setAttribute('aria-expanded', String(open));
+  dudasPanel.setAttribute('aria-hidden', String(!open));
+}
+
+dudasFab?.addEventListener('click', () => setDudasOpen(!dudasPanel.classList.contains('open')));
+dudasClose?.addEventListener('click', () => setDudasOpen(false));
+
+// Evita que el piano dispare notas al escribir en el buzón
+dudasPanel?.addEventListener('keydown', e => e.stopPropagation());
+
+dudasForm?.addEventListener('submit', async e => {
+  e.preventDefault();
+  if (FORMSPREE_ENDPOINT.includes('TU_CODIGO_FORMSPREE')) {
+    dudasStatus.style.color = '#b45309';
+    dudasStatus.textContent = 'Configura tu ID de Formspree en app.js primero.';
+    return;
+  }
+
+  dudasSend.disabled = true;
+  dudasSend.textContent = 'Enviando...';
+  dudasStatus.style.color = '#475569';
+  dudasStatus.textContent = '';
+
+  try {
+    const data = new FormData(dudasForm);
+    data.append('_subject', `Duda Shalom (${data.get('instrumento')}) - ${data.get('alumno')}`);
+
+    const res = await fetch(FORMSPREE_ENDPOINT, {
+      method: 'POST',
+      body: data,
+      headers: { Accept: 'application/json' }
+    });
+
+    if (!res.ok) throw new Error('Error de envío');
+
+    dudasForm.reset();
+    dudasStatus.style.color = '#0d9488';
+    dudasStatus.textContent = '¡Duda enviada! Te llegará al correo.';
+  } catch {
+    dudasStatus.style.color = '#dc2626';
+    dudasStatus.textContent = 'No se pudo enviar. Revisa tu enlace de Formspree.';
+  } finally {
+    dudasSend.disabled = false;
+    dudasSend.textContent = 'Enviar duda';
+  }
+});
