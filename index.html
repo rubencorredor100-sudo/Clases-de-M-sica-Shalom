@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clases de Musica Shalom</title>
+  <link rel="stylesheet" href="style.css" />
+   <script src="codigo.js" defer></script>
+   <link rel="shorcut icon" href="./imagenes y recursos/logoalto.jpg">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <h1>Clases de Musica Shalom</h1>
+    </div>
+    <nav class="nav" id="mainNav">
+      <button data-section="inicio" class="active">Inicio</button>
+      <button data-section="piano">Piano</button>
+      <button data-section="guitarra">Guitarra</button>
+      <button data-section="bajo">Bajo</button>
+      <button data-section="progresiones">Progresiones</button>
+      <button data-section="afinador">Afinador</button>
+      <button data-section="quiz">Quiz y Oído</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- INICIO -->
+    <section id="inicio" class="section active">
+      <div class="hero">
+        <div>
+          <span class="eyebrow">Piano · Guitarra · Bajo</span>
+          <h2>Tu espacio de teoría y práctica diaria</h2>
+          <p>Explora acordes básicos y avanzados, escalas de bajo, progresiones con ritmo, afinador cromático y retos de oído en un solo lugar.</p>
+        </div>
+        <div class="dark-panel metro-panel">
+          <h3>Metrónomo</h3>
+          <div class="bpm-display"><span id="bpmValue">90</span> <small>BPM</small></div>
+          <input type="range" id="bpmSlider" min="40" max="200" value="90" />
+          <div class="metro-dots" id="metroDots">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <button id="metroToggle" class="btn-light">Iniciar</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label">Racha diaria</span>
+          <strong id="statStreak">1 día</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Acordes aprendidos</span>
+          <strong id="statLearned">0</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Récord en Quiz</span>
+          <strong id="statQuizBest">0 pts</strong>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Racha de Oído</span>
+          <strong id="statEarBest">0</strong>
+        </div>
+      </div>
+    </section>
+
+    <!-- PIANO -->
+    <section id="piano" class="section">
+      <div class="section-head">
+        <div>
+          <h2>Piano Interactivo y Acordes</h2>
+          <p>Toca con ratón, táctil o teclado (teclas A–L para notas blancas).</p>
+        </div>
+        <div class="controls-row">
+          <select id="pianoTimbre">
+            <option value="triangle">Piano Eléctrico</option>
+            <option value="sawtooth">Synth</option>
+            <option value="sine">Órgano suave</option>
+          </select>
+          <select id="pianoFilter">
+            <option value="todos">Todos los niveles</option>
+            <option value="basico">Básicos</option>
+            <option value="avanzado">Avanzados</option>
+          </select>
+          <input type="text" id="pianoSearch" placeholder="Buscar acorde (ej: Cm7)..." />
+        </div>
+      </div>
+
+      <div class="dark-panel piano-frame">
+        <div class="piano-status" id="pianoStatus">Pulsa un acorde o toca las teclas</div>
+        <div class="piano-keys" id="pianoKeys"></div>
+      </div>
+
+      <div class="cards-grid" id="pianoChordsGrid"></div>
+    </section>
+
+    <!-- GUITARRA -->
+    <section id="guitarra" class="section">
+      <div class="section-head">
+        <div>
+          <h2>Acordes de Guitarra</h2>
+          <p>Diagramas básicos y avanzados con sonido de rasgueo.</p>
+        </div>
+        <div class="controls-row">
+          <select id="guitarFilter">
+            <option value="todos">Todos los niveles</option>
+            <option value="basico">Básicos</option>
+            <option value="avanzado">Avanzados</option>
+          </select>
+          <input type="text" id="guitarSearch" placeholder="Buscar acorde (ej: G, Fmaj7)..." />
+        </div>
+      </div>
+      <div class="cards-grid" id="guitarChordsGrid"></div>
+    </section>
+
+    <!-- BAJO -->
+    <section id="bajo" class="section">
+      <div class="section-head">
+        <div>
+          <h2>Diccionario de Bajo</h2>
+          <p>Escalas sobre el mástil y ejercicios de groove con ritmo.</p>
+        </div>
+        <div class="controls-row">
+          <select id="bassScaleSelect">
+            <option value="mayor">Escala Mayor (Do)</option>
+            <option value="menor">Escala Menor Natural (La)</option>
+            <option value="pentatonica">Pentatónica Menor (Mi)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="dark-panel fretboard-wrap">
+        <div class="fretboard" id="bassFretboard"></div>
+      </div>
+
+      <h3 class="subhead">Ejercicios de Groove</h3>
+      <div class="cards-grid" id="bassGroovesGrid"></div>
+    </section>
+
+    <!-- PROGRESIONES -->
+    <section id="progresiones" class="section">
+      <div class="section-head">
+        <div>
+          <h2>Progresiones y Backing Tracks</h2>
+          <p>Practica los 3 instrumentos sobre progresiones reales con pulso de batería.</p>
+        </div>
+      </div>
+      <div class="cards-grid" id="progressionsGrid"></div>
+      <div class="dark-panel player-bar" id="progPlayer">
+        <div>
+          <strong id="progNowTitle">Selecciona una progresión</strong>
+          <div id="progChordsDisplay" class="prog-chords-row"></div>
+        </div>
+        <button id="progStopBtn" class="btn-light" disabled>Detener</button>
+      </div>
+    </section>
+
+    <!-- AFINADOR -->
+    <section id="afinador" class="section">
+      <div class="section-head">
+        <div>
+          <h2>Afinador Cromático</h2>
+          <p>Activa tu micrófono para afinar en tiempo real o usa las notas de referencia.</p>
+        </div>
+      </div>
+      <div class="dark-panel tuner-panel">
+        <div class="tuner-note" id="tunerNote">--</div>
+        <div class="tuner-freq" id="tunerFreq">Esperando micrófono...</div>
+        <div class="tuner-meter"><div class="tuner-needle" id="tunerNeedle"></div></div>
+        <div class="tuner-cents" id="tunerCents">0 cents</div>
+        <button id="tunerToggle" class="btn-light">Activar Micrófono</button>
+      </div>
+
+      <h3 class="subhead">Notas de referencia (Guitarra y Bajo)</h3>
+      <div class="ref-grid">
+        <div class="stat-card">
+          <h4>Guitarra (EADGBE)</h4>
+          <div class="ref-btns" id="guitarRefBtns"></div>
+        </div>
+        <div class="stat-card">
+          <h4>Bajo (EADG)</h4>
+          <div class="ref-btns" id="bassRefBtns"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUIZ Y OÍDO -->
+    <section id="quiz" class="section">
+      <div class="section-head">
+        <div>
+          <h2>Quiz de Teoría y Entrenamiento de Oído</h2>
+          <p>Pon a prueba tus conocimientos según tu instrumento.</p>
+        </div>
+        <div class="controls-row">
+          <button class="btn-tab active" data-quiz-inst="piano">Piano</button>
+          <button class="btn-tab" data-quiz-inst="guitarra">Guitarra</button>
+          <button class="btn-tab" data-quiz-inst="bajo">Bajo</button>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="stat-card quiz-box">
+          <div class="quiz-top">
+            <span id="quizProgress">Pregunta 1/3</span>
+            <strong id="quizScore">Puntos: 0</strong>
+          </div>
+          <h3 id="quizQuestion">Cargando...</h3>
+          <div class="quiz-options" id="quizOptions"></div>
+          <div class="quiz-feedback" id="quizFeedback"></div>
+          <button id="quizNextBtn" class="btn-dark" style="display:none;">Siguiente pregunta</button>
+        </div>
+
+        <div class="dark-panel ear-box">
+          <h3>Entrenamiento de Oído</h3>
+          <p>Escucha el acorde y adivina si es <strong>Mayor</strong> o <strong>Menor</strong>.</p>
+          <button id="earPlayBtn" class="btn-light">🔊 Escuchar acorde</button>
+          <div class="ear-actions">
+            <button class="btn-outline" data-ear="mayor">Mayor</button>
+            <button class="btn-outline" data-ear="menor">Menor</button>
+          </div>
+          <div id="earFeedback" class="ear-feedback"></div>
+          <div class="ear-streak">Racha actual: <strong id="earCurrentStreak">0</strong></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
