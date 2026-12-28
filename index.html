@@ -5,9 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Clases de Musica Shalom</title>
   <link rel="stylesheet" href="style.css" />
-   <script src="codigo.js" defer></script>
-    <link rel="shorcut icon" href="./imagenes y recursos/logodeappweb.jpg">
-    <script src="firebase-temario.js" defer></script>
+  <script src="codigo.js" defer></script>
+  <link rel="shortcut icon" href="./imagenes y recursos/logodeappweb.jpg">
 </head>
 <body>
   <header class="topbar">
@@ -237,7 +236,7 @@
           <input type="text" id="temaTitulo" placeholder="Título del tema" required />
           <input type="text" id="temaDesc" placeholder="Resumen corto (opcional)" />
         </div>
-        <textarea id="temaContenido" rows="2" placeholder="Apuntes o ejercicios del tema (opcional)"></textarea>
+        <textarea id="temaContenido" rows="4" placeholder="Apuntes o ejercicios del tema (puedes usar Enter para separar líneas)"></textarea>
         <div style="display:flex;gap:.5rem;flex-wrap:wrap">
           <button class="btn btn-teal" type="submit" id="temaSubmit">Añadir tema</button>
           <button class="btn btn-ghost" type="button" id="temaCancel" style="display:none">Cancelar edición</button>
@@ -257,6 +256,7 @@
       <div class="temario-list" id="temarioList"></div>
     </section>
   </main>
+
   <footer class="footer-pro">
     <div class="footer-glow"></div>
     <div class="footer-inner">
@@ -297,8 +297,7 @@
     <div class="dudas-head">
       <div>
         <strong>Buzón para el profesor</strong>
-        <p>Envía tu duda y
-          le llega directo a tu profesor</p>
+        <p>Envía tu duda y le llega directo a tu profesor</p>
       </div>
       <button class="dudas-close" id="dudasClose" type="button" aria-label="Cerrar">✕</button>
     </div>
@@ -328,6 +327,7 @@
       <div class="dudas-status" id="dudasStatus" role="status"></div>
     </form>
   </aside>
+
   <script type="module" src="./firebase-temario.js"></script>
 </body>
 </html>

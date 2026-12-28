@@ -17,13 +17,6 @@ import {
   orderBy
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
-// PEGA AQUÍ TU firebaseConfig REAL DEL PASO 1
-// Import the functions you need from the SDKs you need
-
-// TODO: Add SDKs for Firebase products that you want to use
-// https://firebase.google.com/docs/web/setup#available-libraries
-
-// Your web app's Firebase configuration
 const firebaseConfig = {
   apiKey: "AIzaSyA5Mqqg5fScelwawh2Vvc9tyPY_jwNQ2JI",
   authDomain: "clases-de-musica-shalom-6fd45.firebaseapp.com",
@@ -33,7 +26,6 @@ const firebaseConfig = {
   appId: "1:655552830081:web:acad2a9117a746275d0b80"
 };
 
-// Initialize Firebase
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
@@ -64,8 +56,28 @@ const temaModulo = document.getElementById("temaModulo");
 const temaTitulo = document.getElementById("temaTitulo");
 const temaDesc = document.getElementById("temaDesc");
 const temaContenido = document.getElementById("temaContenido");
+const temaImagen = document.getElementById("temaImagen"); // opcional
 const temaSubmit = document.getElementById("temaSubmit");
 const temaCancel = document.getElementById("temaCancel");
+
+function escapeHtml(str = "") {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function safeImageUrl(url = "") {
+  const trimmed = String(url).trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.href : "";
+  } catch {
+    return "";
+  }
+}
 
 // Evitar que el piano suene al escribir
 temaForm?.addEventListener("keydown", e => e.stopPropagation());
@@ -114,18 +126,23 @@ function renderTemario() {
          </div>`
       : "";
 
+    const imgUrl = safeImageUrl(t.imagen);
+    const imgHtml = imgUrl
+      ? `<img class="tema-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(t.titulo)}" loading="lazy" />`
+      : "";
+
     card.innerHTML = `
       <div class="tema-head">
-        <input type="checkbox" ${checked ? "checked" : ""} aria-label="Marcar ${t.titulo}" />
+        <input type="checkbox" ${checked ? "checked" : ""} aria-label="Marcar ${escapeHtml(t.titulo)}" />
         <button class="tema-trigger" type="button">
-          <strong>${t.titulo}</strong>
-          <span>${t.desc || "Sin resumen"}</span>
+          <strong>${escapeHtml(t.titulo)}</strong>
+          <span>${escapeHtml(t.desc || "Sin resumen")}</span>
         </button>
-        <span class="tema-badge">${t.modulo}</span>
+        <span class="tema-badge">${escapeHtml(t.modulo)}</span>
         ${actionsHtml}
         <span class="tema-chevron">▼</span>
       </div>
-      <div class="tema-body">${t.contenido || "Sin apuntes todavía."}</div>
+      <div class="tema-body">${escapeHtml(t.contenido || "Sin apuntes todavía.")}${imgHtml}</div>
     `;
 
     card.querySelector("input").addEventListener("change", e => {
@@ -150,6 +167,7 @@ function renderTemario() {
         temaTitulo.value = t.titulo;
         temaDesc.value = t.desc || "";
         temaContenido.value = t.contenido || "";
+        if (temaImagen) temaImagen.value = t.imagen || "";
         temaSubmit.textContent = "Guardar cambios";
         temaCancel.style.display = "inline-block";
         temaForm.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -170,10 +188,19 @@ function renderTemario() {
 
 // ESCUCHA EN TIEMPO REAL DE FIRESTORE (todos los dispositivos)
 const q = query(temarioCol, orderBy("createdAt", "asc"));
-onSnapshot(q, snapshot => {
-  TEMARIO_DATA = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-  renderTemario();
-});
+onSnapshot(
+  q,
+  snapshot => {
+    TEMARIO_DATA = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderTemario();
+  },
+  err => {
+    console.error("Error leyendo temario:", err);
+    if (list) {
+      list.innerHTML = `<div class="hero-card" style="color:var(--muted)">No se pudo cargar el temario (${escapeHtml(err.code || "firestore")}).</div>`;
+    }
+  }
+);
 
 // ESTADO DE LOGIN DEL PROFESOR
 onAuthStateChanged(auth, user => {
@@ -190,8 +217,8 @@ profLoginForm?.addEventListener("submit", async e => {
   try {
     await signInWithEmailAndPassword(auth, profEmail.value.trim(), profPass.value);
     profLoginForm.reset();
-  } catch {
-    alert("Correo o contraseña incorrectos.");
+  } catch (err) {
+    alert(`Error al entrar (${err.code || "auth"}): ${err.message}`);
   }
 });
 
@@ -208,7 +235,8 @@ temaForm?.addEventListener("submit", async e => {
     modulo: temaModulo.value,
     titulo,
     desc: temaDesc.value.trim(),
-    contenido: temaContenido.value.trim()
+    contenido: temaContenido.value.trim(),
+    imagen: safeImageUrl(temaImagen?.value || "")
   };
 
   try {
