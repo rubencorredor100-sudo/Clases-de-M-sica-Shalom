@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   getAuth,
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -13,8 +14,11 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  setDoc,
+  getDoc,
   query,
-  orderBy
+  orderBy,
+  serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -30,13 +34,21 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const temarioCol = collection(db, "temario");
+const progresoCol = collection(db, "progreso_alumnos");
 
-// Progreso individual del alumno (se guarda en su navegador)
+// UID del profesor (coincide con las reglas de Firestore)
+const PROF_UID = "AhWGRsGwg0ZaQNqhSJJwVQQ3DAf2";
+
+// Progreso individual del alumno (se guarda en su navegador si es invitado)
 const KEY_DONE = "shalom_temario_done_v1";
 let TEMARIO_DATA = [];
 let TEMARIO_DONE = JSON.parse(localStorage.getItem(KEY_DONE) || "[]");
+let ALUMNOS_PROGRESO = [];
 let editTemaId = null;
+let currentUser = null;
 let isProf = false;
+let unsubProgreso = null;
+let unsubAlumnoDoc = null;
 
 // Referencias UI
 const list = document.getElementById("temarioList");
@@ -50,6 +62,17 @@ const profLoginForm = document.getElementById("profLoginForm");
 const profEmail = document.getElementById("profEmail");
 const profPass = document.getElementById("profPass");
 const profLogout = document.getElementById("profLogout");
+
+const alumnoStatus = document.getElementById("alumnoStatus");
+const alumnoLoginForm = document.getElementById("alumnoLoginForm");
+const alumnoEmail = document.getElementById("alumnoEmail");
+const alumnoPass = document.getElementById("alumnoPass");
+const alumnoRegisterBtn = document.getElementById("alumnoRegisterBtn");
+const alumnoLogout = document.getElementById("alumnoLogout");
+
+const profProgressPanel = document.getElementById("profProgressPanel");
+const profProgressCount = document.getElementById("profProgressCount");
+const profProgressList = document.getElementById("profProgressList");
 
 const temaForm = document.getElementById("temaForm");
 const temaModulo = document.getElementById("temaModulo");
@@ -82,17 +105,83 @@ function safeImageUrl(url = "") {
 // Evitar que el piano suene al escribir
 temaForm?.addEventListener("keydown", e => e.stopPropagation());
 profLoginForm?.addEventListener("keydown", e => e.stopPropagation());
+alumnoLoginForm?.addEventListener("keydown", e => e.stopPropagation());
 
-function saveDone() {
+function saveDoneLocal() {
   localStorage.setItem(KEY_DONE, JSON.stringify(TEMARIO_DONE));
 }
 
-function updateProgress() {
+function getProgressStats() {
   const total = TEMARIO_DATA.length;
   const done = TEMARIO_DATA.filter(t => TEMARIO_DONE.includes(t.id)).length;
   const pct = total ? Math.round((done / total) * 100) : 0;
+  return { done, total, pct };
+}
+
+async function syncProgressToCloud() {
+  if (!currentUser || isProf) return;
+  const { done, total, pct } = getProgressStats();
+  const validDoneIds = TEMARIO_DATA.map(t => t.id).filter(id => TEMARIO_DONE.includes(id));
+
+  try {
+    await setDoc(
+      doc(db, "progreso_alumnos", currentUser.uid),
+      {
+        email: currentUser.email || "",
+        doneIds: validDoneIds,
+        doneCount: done,
+        totalTemas: total,
+        pct,
+        updatedAt: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.error("Error guardando progreso del alumno:", err);
+  }
+}
+
+function updateProgress() {
+  const { done, total, pct } = getProgressStats();
   if (tpFill) tpFill.style.width = pct + "%";
   if (tpText) tpText.textContent = `${done} / ${total} temas (${pct}%)`;
+}
+
+function renderProfProgress() {
+  if (!profProgressPanel || !profProgressList || !profProgressCount) return;
+  profProgressPanel.style.display = isProf ? "flex" : "none";
+  if (!isProf) return;
+
+  const totalActual = TEMARIO_DATA.length;
+  const ordenados = [...ALUMNOS_PROGRESO].sort((a, b) => (b.pct || 0) - (a.pct || 0));
+  profProgressCount.textContent = `${ordenados.length} ${ordenados.length === 1 ? "alumno" : "alumnos"}`;
+
+  if (!ordenados.length) {
+    profProgressList.innerHTML = `<div style="color:var(--muted);font-size:.9rem;">Aún no hay alumnos con progreso registrado.</div>`;
+    return;
+  }
+
+  profProgressList.innerHTML = ordenados
+    .map(al => {
+      const doneIds = Array.isArray(al.doneIds) ? al.doneIds : [];
+      const doneActual = totalActual
+        ? TEMARIO_DATA.filter(t => doneIds.includes(t.id)).length
+        : (al.doneCount || 0);
+      const pctActual = totalActual ? Math.round((doneActual / totalActual) * 100) : (al.pct || 0);
+
+      return `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;padding:.55rem .75rem;border:1px solid var(--border);border-radius:10px;background:#f8fafc;flex-wrap:wrap;">
+          <div>
+            <strong style="font-size:.92rem;">${escapeHtml(al.email || al.id)}</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:.65rem;">
+            <span style="font-size:.85rem;color:var(--muted);">${doneActual} / ${totalActual} temas</span>
+            <span class="tema-badge" style="background:#ccfbf1;color:#0f766e;">${pctActual}%</span>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
 }
 
 function resetEditor() {
@@ -111,6 +200,7 @@ function renderTemario() {
   if (!items.length) {
     list.innerHTML = '<div class="hero-card" style="color:var(--muted)">Aún no hay temas publicados en este módulo.</div>';
     updateProgress();
+    renderProfProgress();
     return;
   }
 
@@ -145,15 +235,20 @@ function renderTemario() {
       <div class="tema-body">${escapeHtml(t.contenido || "Sin apuntes todavía.")}${imgHtml}</div>
     `;
 
-    card.querySelector("input").addEventListener("change", e => {
+    card.querySelector("input").addEventListener("change", async e => {
       if (e.target.checked) {
         if (!TEMARIO_DONE.includes(t.id)) TEMARIO_DONE.push(t.id);
       } else {
         TEMARIO_DONE = TEMARIO_DONE.filter(id => id !== t.id);
       }
-      saveDone();
       card.classList.toggle("done", e.target.checked);
       updateProgress();
+
+      if (currentUser && !isProf) {
+        await syncProgressToCloud();
+      } else {
+        saveDoneLocal();
+      }
     });
 
     card.querySelector(".tema-trigger").addEventListener("click", () => {
@@ -184,6 +279,7 @@ function renderTemario() {
   });
 
   updateProgress();
+  renderProfProgress();
 }
 
 // ESCUCHA EN TIEMPO REAL DE FIRESTORE (todos los dispositivos)
@@ -202,16 +298,72 @@ onSnapshot(
   }
 );
 
-// ESTADO DE LOGIN DEL PROFESOR
-onAuthStateChanged(auth, user => {
-  isProf = Boolean(user);
+function clearListeners() {
+  if (unsubProgreso) {
+    unsubProgreso();
+    unsubProgreso = null;
+  }
+  if (unsubAlumnoDoc) {
+    unsubAlumnoDoc();
+    unsubAlumnoDoc = null;
+  }
+}
+
+// ESTADO DE LOGIN (PROFESOR O ALUMNO)
+onAuthStateChanged(auth, async user => {
+  clearListeners();
+  currentUser = user;
+  isProf = Boolean(user && user.uid === PROF_UID);
+  const isAlumno = Boolean(user && !isProf);
+
   if (temaForm) temaForm.style.display = isProf ? "flex" : "none";
   if (profLoginForm) profLoginForm.style.display = isProf ? "none" : "flex";
   if (profLogout) profLogout.style.display = isProf ? "inline-block" : "none";
-  if (profStatus) profStatus.textContent = isProf ? `Profesor: ${user.email}` : "Modo alumno (solo lectura)";
+  if (profStatus) {
+    profStatus.textContent = isProf
+      ? `Profesor: ${user.email}`
+      : user
+        ? "Modo alumno (sesión activa)"
+        : "Modo alumno (solo lectura)";
+  }
+
+  if (alumnoLoginForm) alumnoLoginForm.style.display = isAlumno ? "none" : "flex";
+  if (alumnoLogout) alumnoLogout.style.display = isAlumno ? "inline-block" : "none";
+  if (alumnoStatus) {
+    alumnoStatus.textContent = isAlumno
+      ? `Alumno: ${user.email} (progreso en la nube)`
+      : isProf
+        ? "Vista de seguimiento activa"
+        : "Alumno: invitado (progreso local)";
+  }
+
+  if (isProf) {
+    unsubProgreso = onSnapshot(progresoCol, snap => {
+      ALUMNOS_PROGRESO = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      renderProfProgress();
+    });
+  } else if (isAlumno) {
+    const ref = doc(db, "progreso_alumnos", user.uid);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      TEMARIO_DONE = Array.isArray(snap.data().doneIds) ? snap.data().doneIds : [];
+    } else {
+      await syncProgressToCloud();
+    }
+    unsubAlumnoDoc = onSnapshot(ref, d => {
+      if (d.exists()) {
+        TEMARIO_DONE = Array.isArray(d.data().doneIds) ? d.data().doneIds : [];
+        renderTemario();
+      }
+    });
+  } else {
+    TEMARIO_DONE = JSON.parse(localStorage.getItem(KEY_DONE) || "[]");
+  }
+
   renderTemario();
 });
 
+// Login / logout profesor
 profLoginForm?.addEventListener("submit", async e => {
   e.preventDefault();
   try {
@@ -223,6 +375,34 @@ profLoginForm?.addEventListener("submit", async e => {
 });
 
 profLogout?.addEventListener("click", () => signOut(auth));
+
+// Login / registro / logout alumno
+alumnoLoginForm?.addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    await signInWithEmailAndPassword(auth, alumnoEmail.value.trim(), alumnoPass.value);
+    alumnoLoginForm.reset();
+  } catch (err) {
+    alert(`Error al entrar (${err.code || "auth"}): ${err.message}`);
+  }
+});
+
+alumnoRegisterBtn?.addEventListener("click", async () => {
+  const email = alumnoEmail?.value.trim() || "";
+  const pass = alumnoPass?.value || "";
+  if (!email || pass.length < 6) {
+    alert("Escribe un correo y una contraseña de al menos 6 caracteres.");
+    return;
+  }
+  try {
+    await createUserWithEmailAndPassword(auth, email, pass);
+    alumnoLoginForm?.reset();
+  } catch (err) {
+    alert(`No se pudo crear la cuenta (${err.code || "auth"}): ${err.message}`);
+  }
+});
+
+alumnoLogout?.addEventListener("click", () => signOut(auth));
 
 // CREAR O EDITAR TEMA EN LA NUBE
 temaForm?.addEventListener("submit", async e => {
@@ -254,9 +434,13 @@ temaForm?.addEventListener("submit", async e => {
 temaCancel?.addEventListener("click", resetEditor);
 filterSel?.addEventListener("change", renderTemario);
 
-tReset?.addEventListener("click", () => {
+tReset?.addEventListener("click", async () => {
   if (!confirm("¿Reiniciar tus casillas de progreso?")) return;
   TEMARIO_DONE = [];
-  saveDone();
+  if (currentUser && !isProf) {
+    await syncProgressToCloud();
+  } else {
+    saveDoneLocal();
+  }
   renderTemario();
 });

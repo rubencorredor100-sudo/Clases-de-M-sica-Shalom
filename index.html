@@ -215,6 +215,19 @@
         </div>
       </div>
 
+      <!-- Acceso / estado del alumno -->
+      <div class="hero-card" id="alumnoBox" style="flex-wrap:wrap;gap:.75rem;margin-bottom:1rem">
+        <strong id="alumnoStatus" style="font-size:.88rem;color:var(--muted)">Alumno: invitado (progreso local)</strong>
+        <form id="alumnoLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+          <input type="email" id="alumnoEmail" placeholder="Correo alumno" required />
+          <input type="password" id="alumnoPass" placeholder="Contraseña" required />
+          <button class="btn btn-teal" type="submit">Entrar</button>
+          <button class="btn btn-ghost" type="button" id="alumnoRegisterBtn">Crear cuenta</button>
+        </form>
+        <button class="btn btn-ghost" type="button" id="alumnoLogout" style="display:none">Salir alumno</button>
+      </div>
+
+      <!-- Acceso / estado del profesor -->
       <div class="hero-card" style="flex-wrap:wrap;gap:.75rem;margin-bottom:1rem">
         <strong id="profStatus" style="font-size:.88rem;color:var(--muted)">Modo alumno (solo lectura)</strong>
         <form id="profLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap">
@@ -223,6 +236,15 @@
           <button class="btn btn-dark" type="submit">Entrar</button>
         </form>
         <button class="btn btn-ghost" id="profLogout" type="button" style="display:none">Salir</button>
+      </div>
+
+      <!-- Panel de progreso visible solo para el profesor -->
+      <div class="hero-card" id="profProgressPanel" style="display:none;flex-direction:column;align-items:stretch;margin-bottom:1rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <strong>Progreso de alumnos</strong>
+          <span id="profProgressCount" style="color:var(--muted);font-size:.85rem">0 alumnos</span>
+        </div>
+        <div id="profProgressList" style="margin-top:.65rem;display:grid;gap:.45rem"></div>
       </div>
 
       <form class="hero-card tema-editor" id="temaForm" style="display:none">
@@ -236,6 +258,7 @@
           <input type="text" id="temaTitulo" placeholder="Título del tema" required />
           <input type="text" id="temaDesc" placeholder="Resumen corto (opcional)" />
         </div>
+        <input type="url" id="temaImagen" placeholder="URL de imagen opcional (https://...)" />
         <textarea id="temaContenido" rows="4" placeholder="Apuntes o ejercicios del tema (puedes usar Enter para separar líneas)"></textarea>
         <div style="display:flex;gap:.5rem;flex-wrap:wrap">
           <button class="btn btn-teal" type="submit" id="temaSubmit">Añadir tema</button>

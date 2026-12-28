@@ -164,7 +164,7 @@ body {
 .head p { margin: 0.2rem 0 0; color: var(--muted); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-select, input[type="text"], input[type="email"], input[type="password"] {
+select, input[type="text"], input[type="email"], input[type="password"], input[type="url"] {
   padding: 0.56rem 0.85rem; border-radius: 10px; border: 1px solid var(--border);
   background: #fff; color: var(--ink); font-size: 0.9rem;
 }
@@ -391,6 +391,7 @@ button.btn:hover { transform: translateY(-1px); }
   line-height: 1.5;
   border-top: 1px dashed var(--border);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 .tema-card.open .tema-body { display: block; }
 
@@ -412,4 +413,9 @@ button.btn:hover { transform: translateY(-1px); }
 }
 @media (max-width: 860px) {
   .tema-grid { grid-template-columns: 1fr; }
+  .tema-body {
+    padding: 0.75rem 0.95rem 1rem;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
 }
