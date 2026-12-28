@@ -3,6 +3,7 @@ import {
   getAuth,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -61,6 +62,7 @@ const profStatus = document.getElementById("profStatus");
 const profLoginForm = document.getElementById("profLoginForm");
 const profEmail = document.getElementById("profEmail");
 const profPass = document.getElementById("profPass");
+const profResetBtn = document.getElementById("profResetBtn");
 const profLogout = document.getElementById("profLogout");
 
 const alumnoStatus = document.getElementById("alumnoStatus");
@@ -68,6 +70,7 @@ const alumnoLoginForm = document.getElementById("alumnoLoginForm");
 const alumnoEmail = document.getElementById("alumnoEmail");
 const alumnoPass = document.getElementById("alumnoPass");
 const alumnoRegisterBtn = document.getElementById("alumnoRegisterBtn");
+const alumnoResetBtn = document.getElementById("alumnoResetBtn");
 const alumnoLogout = document.getElementById("alumnoLogout");
 
 const profProgressPanel = document.getElementById("profProgressPanel");
@@ -363,7 +366,23 @@ onAuthStateChanged(auth, async user => {
   renderTemario();
 });
 
-// Login / logout profesor
+// Restablecer contraseña (profesor y alumno)
+async function enviarResetPassword(inputEl) {
+  const email = inputEl?.value.trim() || "";
+  if (!email) {
+    alert("Escribe primero el correo en el campo correspondiente.");
+    inputEl?.focus();
+    return;
+  }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    alert(`Te enviamos un enlace para restablecer la contraseña a ${email}. Revisa también spam.`);
+  } catch (err) {
+    alert(`No se pudo enviar el correo (${err.code || "auth"}): ${err.message}`);
+  }
+}
+
+// Login / reset / logout profesor
 profLoginForm?.addEventListener("submit", async e => {
   e.preventDefault();
   try {
@@ -374,9 +393,10 @@ profLoginForm?.addEventListener("submit", async e => {
   }
 });
 
+profResetBtn?.addEventListener("click", () => enviarResetPassword(profEmail));
 profLogout?.addEventListener("click", () => signOut(auth));
 
-// Login / registro / logout alumno
+// Login / registro / reset / logout alumno
 alumnoLoginForm?.addEventListener("submit", async e => {
   e.preventDefault();
   try {
@@ -402,6 +422,7 @@ alumnoRegisterBtn?.addEventListener("click", async () => {
   }
 });
 
+alumnoResetBtn?.addEventListener("click", () => enviarResetPassword(alumnoEmail));
 alumnoLogout?.addEventListener("click", () => signOut(auth));
 
 // CREAR O EDITAR TEMA EN LA NUBE

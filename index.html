@@ -223,6 +223,7 @@
           <input type="password" id="alumnoPass" placeholder="Contraseña" required />
           <button class="btn btn-teal" type="submit">Entrar</button>
           <button class="btn btn-ghost" type="button" id="alumnoRegisterBtn">Crear cuenta</button>
+          <button class="btn btn-ghost" type="button" id="alumnoResetBtn">Olvidé mi contraseña</button>
         </form>
         <button class="btn btn-ghost" type="button" id="alumnoLogout" style="display:none">Salir alumno</button>
       </div>
@@ -230,10 +231,11 @@
       <!-- Acceso / estado del profesor -->
       <div class="hero-card" style="flex-wrap:wrap;gap:.75rem;margin-bottom:1rem">
         <strong id="profStatus" style="font-size:.88rem;color:var(--muted)">Modo alumno (solo lectura)</strong>
-        <form id="profLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <form id="profLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
           <input type="email" id="profEmail" placeholder="Correo profesor" required />
           <input type="password" id="profPass" placeholder="Contraseña" required />
           <button class="btn btn-dark" type="submit">Entrar</button>
+          <button class="btn btn-ghost" type="button" id="profResetBtn">Olvidé mi contraseña</button>
         </form>
         <button class="btn btn-ghost" id="profLogout" type="button" style="display:none">Salir</button>
       </div>
