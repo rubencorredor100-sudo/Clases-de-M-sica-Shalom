@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css" />
    <script src="codigo.js" defer></script>
     <link rel="shorcut icon" href="./imagenes y recursos/logodeappweb.jpg">
+    <script src="firebase-temario.js" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +23,7 @@
       <button data-tab="progresiones">Progresiones</button>
       <button data-tab="afinador">Afinador</button>
       <button data-tab="quiz">Quiz y Oído</button>
+      <button data-tab="temario">Temario</button>
     </nav>
   </header>
 
@@ -194,6 +196,66 @@
         </div>
       </div>
     </section>
+
+    <!--temario-->
+    <section id="temario" class="section">
+      <div class="head">
+        <div>
+          <h2>Temario del Curso</h2>
+          <p>Actualizado en tiempo real para todos los dispositivos.</p>
+        </div>
+        <div class="toolbar">
+          <select id="tFilter">
+            <option value="todos">Todos los módulos</option>
+            <option value="Teoría">Teoría</option>
+            <option value="Piano">Piano</option>
+            <option value="Guitarra">Guitarra</option>
+            <option value="Bajo">Bajo</option>
+          </select>
+          <button class="btn btn-ghost" id="tReset" type="button">Reiniciar avance</button>
+        </div>
+      </div>
+
+      <div class="hero-card" style="flex-wrap:wrap;gap:.75rem;margin-bottom:1rem">
+        <strong id="profStatus" style="font-size:.88rem;color:var(--muted)">Modo alumno (solo lectura)</strong>
+        <form id="profLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <input type="email" id="profEmail" placeholder="Correo profesor" required />
+          <input type="password" id="profPass" placeholder="Contraseña" required />
+          <button class="btn btn-dark" type="submit">Entrar</button>
+        </form>
+        <button class="btn btn-ghost" id="profLogout" type="button" style="display:none">Salir</button>
+      </div>
+
+      <form class="hero-card tema-editor" id="temaForm" style="display:none">
+        <div class="tema-grid">
+          <select id="temaModulo" required>
+            <option value="Teoría">Teoría</option>
+            <option value="Piano">Piano</option>
+            <option value="Guitarra">Guitarra</option>
+            <option value="Bajo">Bajo</option>
+          </select>
+          <input type="text" id="temaTitulo" placeholder="Título del tema" required />
+          <input type="text" id="temaDesc" placeholder="Resumen corto (opcional)" />
+        </div>
+        <textarea id="temaContenido" rows="2" placeholder="Apuntes o ejercicios del tema (opcional)"></textarea>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn btn-teal" type="submit" id="temaSubmit">Añadir tema</button>
+          <button class="btn btn-ghost" type="button" id="temaCancel" style="display:none">Cancelar edición</button>
+        </div>
+      </form>
+
+      <div class="dark-box temario-progress">
+        <div class="tp-top">
+          <strong>Progreso del temario</strong>
+          <span id="tpText">0 / 0 temas (0%)</span>
+        </div>
+        <div class="tp-track">
+          <div class="tp-fill" id="tpFill"></div>
+        </div>
+      </div>
+
+      <div class="temario-list" id="temarioList"></div>
+    </section>
   </main>
   <footer class="footer-pro">
     <div class="footer-glow"></div>
@@ -266,6 +328,6 @@
       <div class="dudas-status" id="dudasStatus" role="status"></div>
     </form>
   </aside>
-  <script src="app.js"></script>
+  <script type="module" src="./firebase-temario.js"></script>
 </body>
 </html>
