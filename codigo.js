@@ -45,6 +45,9 @@ function goTab(tab) {
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   b.classList.add('active');
   sec.classList.add('active');
+  if (typeof window.syncChatVisibility === 'function') {
+    window.syncChatVisibility();
+  }
 }
 nav.addEventListener('click', e => {
   const b = e.target.closest('button[data-tab]');
@@ -239,28 +242,115 @@ tBtn.onclick = async () => {
   } catch { tFreq.textContent='Permiso de micrófono denegado.'; }
 };
 
-// QUIZ & EAR
-const QB = {
-  piano:[['¿Notas de Do Mayor?',['C-E-G','C-Eb-G','C-F-A'],0],['¿Qué añade maj7?',['7ª mayor','7ª menor','9ª'],0],['¿Semitonos en 3ª menor?',['2','3','4'],1]],
-  guitarra:[['Afinación estándar',['EADGBE','DADGBE','EADGCF'],0],['Cuerdas estándar',['4','5','6'],2],['Acorde con cejilla común',['F','Em','E7'],0]],
-  bajo:[['Afinación 4 cuerdas',['EADG','DGCF','BEAD'],0],['Rol principal',['Armonía y ritmo','Solo solos','Afinar'],0],['Octava de E1 (41.2 Hz)',['82.4 Hz','123.6 Hz','60 Hz'],0]]
+// QUIZ & EAR (BANCO AMPLIADO + CONEXION CON FIRESTORE EN VIVO)
+const DEFAULT_QB = {
+  piano: [
+    ['¿Notas de Do Mayor (C)?', ['C - E - G', 'C - Eb - G', 'C - F - A'], 0],
+    ['¿Qué añade un acorde maj7?', ['7ª mayor', '7ª menor', '9ª'], 0],
+    ['¿Semitonos en una 3ª menor?', ['2', '3', '4'], 1],
+    ['¿Cuántas teclas negras hay por octava?', ['4', '5', '6'], 1],
+    ['¿Notas de La menor (Am)?', ['A - C - E', 'A - C# - E', 'A - D - E'], 0],
+    ['¿Qué grado es Sol (G) en la escala de Do?', ['IV', 'V', 'vi'], 1],
+    ['¿Cuántos semitonos tiene una 5ª justa?', ['6', '7', '8'], 1],
+    ['¿Qué altera un sostenido (#)?', ['Sube medio tono', 'Baja medio tono', 'Sube un tono'], 0]
+  ],
+  guitarra: [
+    ['Afinación estándar de 6 cuerdas', ['EADGBE', 'DADGBE', 'EADGCF'], 0],
+    ['¿Cuántas cuerdas tiene una guitarra estándar?', ['4', '5', '6'], 2],
+    ['Acorde con cejilla más común al inicio', ['F', 'Em', 'E7'], 0],
+    ['¿Qué nota da la 6ª cuerda al aire?', ['E', 'A', 'D'], 0],
+    ['¿En qué traste está la octava de la cuerda al aire?', ['Traste 7', 'Traste 10', 'Traste 12'], 2],
+    ['¿Qué cuerda es la más aguda?', ['1ª cuerda', '4ª cuerda', '6ª cuerda'], 0],
+    ['¿Qué notas forman el acorde de Em al aire?', ['E - G - B', 'E - G# - B', 'E - A - B'], 0],
+    ['¿Cuántos semitonos equivale avanzar un traste?', ['1 semitono', '2 semitonos', '3 semitonos'], 0]
+  ],
+  bajo: [
+    ['Afinación estándar de 4 cuerdas', ['EADG', 'DGCF', 'BEAD'], 0],
+    ['Rol principal del bajo en una banda', ['Armonía y ritmo', 'Solo solos', 'Afinar'], 0],
+    ['Octava de E1 (41.2 Hz)', ['82.4 Hz', '123.6 Hz', '60 Hz'], 0],
+    ['¿Cuál es la cuerda más grave del bajo de 4 cuerdas?', ['G', 'D', 'E'], 2],
+    ['¿Qué patrón rítmico es típico del blues en el bajo?', ['Walking bass', 'Tapping agudo', 'Rasgueo abierto'], 0],
+    ['¿Cuál es la 5ª justa de la nota La (A)?', ['Do (C)', 'Mi (E)', 'Sol (G)'], 1],
+    ['¿Qué dedo se usa normalmente para digitar junto con índice y medio?', ['Solo pulgar', 'Anular y meñique', 'Ninguno'], 1],
+    ['En el mástil, ¿dónde está la octava de un traste X?', ['1 cuerda abajo y 2 trastes adelante', '2 cuerdas abajo y 2 trastes adelante', 'Misma cuerda y 5 trastes adelante'], 1]
+  ]
 };
-let qInst='piano', qI=0, qS=0;
-document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('[data-q]').forEach(x=>x.className='btn btn-ghost');
-  b.className='btn btn-dark'; qInst=b.dataset.q; qI=0; qS=0; drawQ();
+
+window.SHALOM_DEFAULT_QB = DEFAULT_QB;
+
+let QB = {
+  piano: [...DEFAULT_QB.piano],
+  guitarra: [...DEFAULT_QB.guitarra],
+  bajo: [...DEFAULT_QB.bajo]
+};
+
+let qInst = 'piano', qI = 0, qS = 0;
+
+window.SHALOM_SET_QUIZ_BANK = function(newBank) {
+  if (!newBank || typeof newBank !== 'object') return;
+  ['piano', 'guitarra', 'bajo'].forEach(inst => {
+    const arr = Array.isArray(newBank[inst]) && newBank[inst].length > 0
+      ? newBank[inst]
+      : DEFAULT_QB[inst];
+    QB[inst] = arr;
+  });
+  if (qI >= QB[qInst].length) qI = 0;
+  drawQ();
+};
+
+document.querySelectorAll('[data-q]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-q]').forEach(x => x.className = 'btn btn-ghost');
+  b.className = 'btn btn-dark';
+  qInst = b.dataset.q;
+  qI = 0;
+  qS = 0;
+  drawQ();
+  if (typeof window.onQuizInstrumentChange === 'function') {
+    window.onQuizInstrumentChange(qInst);
+  }
 });
-function drawQ(){
-  const [txt,opts,ans]=QB[qInst][qI];
-  qProg.textContent=`${qI+1}/${QB[qInst].length}`; qScore.textContent=qS+' pts'; qText.textContent=txt; qMsg.textContent=''; qNext.style.display='none'; qOpts.innerHTML='';
-  opts.forEach((o,i)=>{ const b=document.createElement('button'); b.textContent=o; b.onclick=()=>{
-    [...qOpts.children].forEach(x=>x.disabled=true);
-    if(i===ans){ b.classList.add('ok'); qS+=10; qMsg.textContent='¡Correcto!'; if(qS>STORE.quiz){STORE.quiz=qS;syncKPIs();} }
-    else{ b.classList.add('no'); qOpts.children[ans].classList.add('ok'); qMsg.textContent='Revisa la correcta.'; }
-    qScore.textContent=qS+' pts'; qNext.style.display='inline-block';
-  }; qOpts.append(b); });
+
+function drawQ() {
+  const list = QB[qInst] || DEFAULT_QB[qInst] || [];
+  if (!list.length) {
+    qProg.textContent = '0/0';
+    qText.textContent = 'Sin preguntas todavía.';
+    qOpts.innerHTML = '';
+    qMsg.textContent = '';
+    qNext.style.display = 'none';
+    return;
+  }
+  if (qI >= list.length) qI = 0;
+  const [txt, opts, ans] = list[qI];
+  qProg.textContent = `${qI + 1}/${list.length}`;
+  qScore.textContent = qS + ' pts';
+  qText.textContent = txt;
+  qMsg.textContent = '';
+  qNext.style.display = 'none';
+  qOpts.innerHTML = '';
+  opts.forEach((o, i) => {
+    const b = document.createElement('button');
+    b.textContent = o;
+    b.onclick = () => {
+      [...qOpts.children].forEach(x => x.disabled = true);
+      if (i === Number(ans)) {
+        b.classList.add('ok');
+        qS += 10;
+        qMsg.textContent = '¡Correcto!';
+        if (qS > STORE.quiz) { STORE.quiz = qS; syncKPIs(); }
+      } else {
+        b.classList.add('no');
+        if (qOpts.children[Number(ans)]) qOpts.children[Number(ans)].classList.add('ok');
+        qMsg.textContent = 'Revisa la correcta.';
+      }
+      qScore.textContent = qS + ' pts';
+      qNext.style.display = 'inline-block';
+    };
+    qOpts.append(b);
+  });
 }
-qNext.onclick=()=>{ qI=(qI+1)%QB[qInst].length; drawQ(); }; drawQ();
+qNext.onclick = () => { qI = (qI + 1) % QB[qInst].length; drawQ(); };
+drawQ();
 
 let earType='mayor', earNow=0;
 earPlay.onclick=()=>{ earType=Math.random()>0.5?'mayor':'menor'; [261.63,earType==='mayor'?329.63:311.13,392].forEach((f,i)=>tone(f,1,'triangle',0.16,i*0.05)); earMsg.textContent='Escuchando...'; };

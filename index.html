@@ -167,7 +167,7 @@
 
     <section id="quiz" class="section">
       <div class="head">
-        <div><h2>Quiz y Entrenamiento de Oído</h2><p>Preguntas adaptadas a cada instrumento.</p></div>
+        <div><h2>Quiz y Entrenamiento de Oído</h2><p>Preguntas adaptadas a cada instrumento y editables por el profesor.</p></div>
         <div class="toolbar">
           <button class="btn btn-dark" data-q="piano">Piano</button>
           <button class="btn btn-ghost" data-q="guitarra">Guitarra</button>
@@ -175,14 +175,14 @@
         </div>
       </div>
       <div class="two">
-        <div class="hero-card">
+        <div class="hero-card" style="flex-direction:column;align-items:stretch">
           <div style="display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem">
-            <span id="qProg">1/3</span><strong id="qScore">0 pts</strong>
+            <span id="qProg">1/8</span><strong id="qScore">0 pts</strong>
           </div>
           <h3 id="qText" style="margin:.7rem 0 0"></h3>
           <div class="opts" id="qOpts"></div>
           <div id="qMsg" style="font-weight:600;margin-bottom:.6rem"></div>
-          <button class="btn btn-dark" id="qNext" style="display:none">Siguiente</button>
+          <button class="btn btn-dark" id="qNext" style="display:none;align-self:flex-start">Siguiente</button>
         </div>
         <div class="dark-box" style="display:flex;flex-direction:column;gap:.8rem">
           <h3 style="margin:0">Oído: Mayor o Menor</h3>
@@ -193,6 +193,76 @@
           </div>
           <div id="earMsg" style="color:#2dd4bf;font-weight:700;min-height:1.3rem"></div>
           <div>Racha actual: <strong id="earStreak">0</strong></div>
+        </div>
+      </div>
+
+      <!-- Editor de preguntas del quiz (solo visible para el profesor) -->
+      <div class="hero-card quiz-editor-box" id="quizProfEditor" style="display:none">
+        <div class="quiz-editor-head">
+          <div>
+            <strong>Editor de preguntas del Quiz (Profesor)</strong>
+            <p style="margin:.15rem 0 0;color:var(--muted);font-size:.84rem">
+              Los cambios se sincronizan en tiempo real con todos los alumnos en Firestore.
+            </p>
+          </div>
+          <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+            <button class="btn btn-ghost" type="button" id="quizSeedBtn">Cargar banco base en Firestore</button>
+          </div>
+        </div>
+
+        <form id="quizEditForm" class="quiz-edit-form">
+          <div class="quiz-edit-grid">
+            <label>
+              <span>Instrumento</span>
+              <select id="qeInst" required>
+                <option value="piano">Piano</option>
+                <option value="guitarra">Guitarra</option>
+                <option value="bajo">Bajo</option>
+              </select>
+            </label>
+            <label>
+              <span>Opción correcta</span>
+              <select id="qeAns" required>
+                <option value="0">Opción A</option>
+                <option value="1">Opción B</option>
+                <option value="2">Opción C</option>
+              </select>
+            </label>
+          </div>
+
+          <label>
+            <span>Pregunta</span>
+            <input type="text" id="qeText" placeholder="Ej. ¿Qué notas forman un acorde de Sol Mayor?" maxlength="220" required />
+          </label>
+
+          <div class="quiz-opts-grid">
+            <label>
+              <span>Opción A</span>
+              <input type="text" id="qeOpt0" placeholder="Opción A" maxlength="120" required />
+            </label>
+            <label>
+              <span>Opción B</span>
+              <input type="text" id="qeOpt1" placeholder="Opción B" maxlength="120" required />
+            </label>
+            <label>
+              <span>Opción C</span>
+              <input type="text" id="qeOpt2" placeholder="Opción C" maxlength="120" required />
+            </label>
+          </div>
+
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+            <button class="btn btn-teal" type="submit" id="qeSubmitBtn">Añadir pregunta</button>
+            <button class="btn btn-ghost" type="button" id="qeCancelBtn" style="display:none">Cancelar edición</button>
+            <span id="qeStatus" style="font-size:.84rem;font-weight:600;color:var(--emerald)"></span>
+          </div>
+        </form>
+
+        <div class="quiz-list-wrap">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+            <strong style="font-size:.92rem">Preguntas guardadas (<span id="qeFilterLabel">Piano</span>)</strong>
+            <span id="qeCount" style="font-size:.82rem;color:var(--muted)">0 preguntas</span>
+          </div>
+          <div id="quizEditList" class="quiz-edit-list"></div>
         </div>
       </div>
     </section>
@@ -216,70 +286,57 @@
         </div>
       </div>
 
-      <!-- Acceso / estado del alumno -->
-      <div class="hero-card" id="alumnoBox" style="flex-wrap:wrap;gap:.75rem;margin-bottom:1rem">
-        <strong id="alumnoStatus" style="font-size:.88rem;color:var(--muted)">Alumno: invitado (progreso local)</strong>
-        <form id="alumnoLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
-          <input type="email" id="alumnoEmail" placeholder="Correo alumno" required />
-          <input type="password" id="alumnoPass" placeholder="Contraseña" required />
-          <button class="btn btn-teal" type="submit">Entrar</button>
-          <button class="btn btn-ghost" type="button" id="alumnoRegisterBtn">Crear cuenta</button>
-          <button class="btn btn-ghost" type="button" id="alumnoResetBtn">Olvidé mi contraseña</button>
+      <!-- Aviso cuando NO han iniciado sesión -->
+      <div class="hero-card" id="temarioLockedMsg" style="flex-direction:column;align-items:flex-start;gap:.75rem;margin-bottom:1rem">
+        <strong style="font-size:1.05rem">Temario bloqueado</strong>
+        <p style="margin:0;color:var(--muted);font-size:.92rem">
+          Solo los alumnos y el profesor pueden ver el temario. Inicia sesión o crea tu cuenta en la pestaña <strong>Perfil</strong> para desbloquear las clases y el chat en vivo.
+        </p>
+        <button class="btn btn-teal" type="button" data-jump="perfil">Ir a Perfil para entrar</button>
+      </div>
+
+      <!-- Contenido desbloqueado solo con sesión activa -->
+      <div id="temarioUnlockedContent" style="display:none">
+        <!-- Panel de progreso visible solo para el profesor -->
+        <div class="hero-card" id="profProgressPanel" style="display:none;flex-direction:column;align-items:stretch;margin-bottom:1rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+            <strong>Progreso de alumnos</strong>
+            <span id="profProgressCount" style="color:var(--muted);font-size:.85rem;flex-shrink:0;white-space:nowrap">0 alumnos</span>
+          </div>
+          <div id="profProgressList" style="margin-top:.65rem;display:grid;gap:.45rem"></div>
+        </div>
+
+        <form class="hero-card tema-editor" id="temaForm" style="display:none">
+          <div class="tema-grid">
+            <select id="temaModulo" required>
+              <option value="Teoría">Teoría</option>
+              <option value="Piano">Piano</option>
+              <option value="Guitarra">Guitarra</option>
+              <option value="Bajo">Bajo</option>
+            </select>
+            <input type="text" id="temaTitulo" placeholder="Título del tema" required />
+            <input type="text" id="temaDesc" placeholder="Resumen corto (opcional)" />
+          </div>
+          <input type="url" id="temaImagen" placeholder="URL de imagen opcional (https://...)" />
+          <textarea id="temaContenido" rows="4" placeholder="Apuntes o ejercicios del tema (puedes usar Enter para separar líneas)"></textarea>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <button class="btn btn-teal" type="submit" id="temaSubmit">Añadir tema</button>
+            <button class="btn btn-ghost" type="button" id="temaCancel" style="display:none">Cancelar edición</button>
+          </div>
         </form>
-        <button class="btn btn-ghost" type="button" id="alumnoLogout" style="display:none">Salir alumno</button>
+
+        <div class="dark-box temario-progress">
+          <div class="tp-top">
+            <strong>Progreso del temario</strong>
+            <span id="tpText">0 / 0 temas (0%)</span>
+          </div>
+          <div class="tp-track">
+            <div class="tp-fill" id="tpFill"></div>
+          </div>
+        </div>
+
+        <div class="temario-list" id="temarioList"></div>
       </div>
-
-      <!-- Acceso / estado del profesor -->
-      <div class="hero-card" style="flex-wrap:wrap;gap:.75rem;margin-bottom:1rem">
-        <strong id="profStatus" style="font-size:.88rem;color:var(--muted)">Modo alumno (solo lectura)</strong>
-        <form id="profLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
-          <input type="email" id="profEmail" placeholder="Correo profesor" required />
-          <input type="password" id="profPass" placeholder="Contraseña" required />
-          <button class="btn btn-dark" type="submit">Entrar</button>
-          <button class="btn btn-ghost" type="button" id="profResetBtn">Olvidé mi contraseña</button>
-        </form>
-        <button class="btn btn-ghost" id="profLogout" type="button" style="display:none">Salir</button>
-      </div>
-
-      <!-- Panel de progreso visible solo para el profesor -->
-      <div class="hero-card" id="profProgressPanel" style="display:none;flex-direction:column;align-items:stretch;margin-bottom:1rem">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
-          <strong>Progreso de alumnos</strong>
-          <span id="profProgressCount" style="color:var(--muted);font-size:.85rem;flex-shrink:0;white-space:nowrap">0 alumnos</span>
-        </div>
-        <div id="profProgressList" style="margin-top:.65rem;display:grid;gap:.45rem"></div>
-      </div>
-
-      <form class="hero-card tema-editor" id="temaForm" style="display:none">
-        <div class="tema-grid">
-          <select id="temaModulo" required>
-            <option value="Teoría">Teoría</option>
-            <option value="Piano">Piano</option>
-            <option value="Guitarra">Guitarra</option>
-            <option value="Bajo">Bajo</option>
-          </select>
-          <input type="text" id="temaTitulo" placeholder="Título del tema" required />
-          <input type="text" id="temaDesc" placeholder="Resumen corto (opcional)" />
-        </div>
-        <input type="url" id="temaImagen" placeholder="URL de imagen opcional (https://...)" />
-        <textarea id="temaContenido" rows="4" placeholder="Apuntes o ejercicios del tema (puedes usar Enter para separar líneas)"></textarea>
-        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
-          <button class="btn btn-teal" type="submit" id="temaSubmit">Añadir tema</button>
-          <button class="btn btn-ghost" type="button" id="temaCancel" style="display:none">Cancelar edición</button>
-        </div>
-      </form>
-
-      <div class="dark-box temario-progress">
-        <div class="tp-top">
-          <strong>Progreso del temario</strong>
-          <span id="tpText">0 / 0 temas (0%)</span>
-        </div>
-        <div class="tp-track">
-          <div class="tp-fill" id="tpFill"></div>
-        </div>
-      </div>
-
-      <div class="temario-list" id="temarioList"></div>
     </section>
 
     <!--perfil-->
@@ -287,7 +344,7 @@
       <div class="head">
         <div>
           <h2>Mi Perfil</h2>
-          <p>Administra tu foto de perfil, encuadre, datos personales y avance del curso.</p>
+          <p>Accede a tu cuenta, mira tu tarjeta de perfil y configura tus datos.</p>
         </div>
         <div class="toolbar">
           <button
@@ -308,61 +365,49 @@
         </div>
       </div>
 
-      <div class="hero-card" id="perfilGuestMsg" style="flex-direction:column;align-items:flex-start;gap:.65rem">
-        <strong>Inicia sesión para ver y editar tu perfil</strong>
-        <p style="margin:0;color:var(--muted);font-size:.9rem">
-          Ve a la pestaña <strong>Temario</strong> para entrar con tu cuenta de alumno o crear una nueva.
-        </p>
-        <button class="btn btn-teal" type="button" data-jump="temario">Ir a Temario</button>
+      <!-- LOGIN MOVIDO A PERFIL (visible solo cuando no hay sesión) -->
+      <div id="perfilGuestMsg" style="display:grid;gap:1rem">
+        <div class="hero-card" style="flex-direction:column;align-items:stretch;gap:.75rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+            <strong style="font-size:1rem">Acceso Alumno</strong>
+            <span id="alumnoStatus" style="font-size:.82rem;color:var(--muted)">Inicia sesión o crea tu cuenta para desbloquear el Temario</span>
+          </div>
+          <form id="alumnoLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+            <input type="email" id="alumnoEmail" placeholder="Correo alumno" required />
+            <input type="password" id="alumnoPass" placeholder="Contraseña" required />
+            <button class="btn btn-teal" type="submit">Entrar</button>
+            <button class="btn btn-ghost" type="button" id="alumnoRegisterBtn">Crear cuenta</button>
+            <button class="btn btn-ghost" type="button" id="alumnoResetBtn">Olvidé mi contraseña</button>
+          </form>
+          <button class="btn btn-ghost" type="button" id="alumnoLogout" style="display:none;align-self:flex-start">Salir alumno</button>
+        </div>
+
+        <div class="hero-card" style="flex-direction:column;align-items:stretch;gap:.75rem">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
+            <strong style="font-size:1rem">Acceso Profesor</strong>
+            <span id="profStatus" style="font-size:.82rem;color:var(--muted)">Modo administrador del curso</span>
+          </div>
+          <form id="profLoginForm" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+            <input type="email" id="profEmail" placeholder="Correo profesor" required />
+            <input type="password" id="profPass" placeholder="Contraseña" required />
+            <button class="btn btn-dark" type="submit">Entrar</button>
+            <button class="btn btn-ghost" type="button" id="profResetBtn">Olvidé mi contraseña</button>
+          </form>
+          <button class="btn btn-ghost" id="profLogout" type="button" style="display:none;align-self:flex-start">Salir</button>
+        </div>
       </div>
 
-      <!-- Panel de configuración dentro de Perfil -->
-      <div class="hero-card perfil-config-panel" id="perfilConfigPanel" style="display:none;flex-direction:column;align-items:stretch;gap:1rem;margin-bottom:1.15rem">
+      <!-- Panel de configuración dentro de Perfil (EDITAR PERFIL + FOTO + SESIÓN + ELIMINAR) -->
+      <div class="hero-card perfil-config-panel" id="perfilConfigPanel" style="display:none;flex-direction:column;align-items:stretch;gap:1.15rem;margin-bottom:1.15rem">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
           <div>
-            <strong style="font-size:1.05rem">Configuración de cuenta</strong>
-            <p style="margin:.15rem 0 0;color:var(--muted);font-size:.84rem">Sesión y eliminación segura de tu cuenta.</p>
+            <strong style="font-size:1.05rem">Configuración y edición de perfil</strong>
+            <p style="margin:.15rem 0 0;color:var(--muted);font-size:.84rem">Edita tu foto, datos, sesión y eliminación de cuenta.</p>
           </div>
-          <button class="btn btn-ghost" type="button" id="perfilConfigCloseBtn">Volver al perfil</button>
+          <button class="btn btn-ghost" type="button" id="perfilConfigCloseBtn">Volver a mi perfil</button>
         </div>
 
-        <div class="two" style="gap:1rem">
-          <div class="hero-card" style="flex-direction:column;align-items:stretch;gap:.7rem;background:#f8fafc">
-            <strong>Sesión activa</strong>
-            <div id="configCuentaEmail" style="font-size:.88rem;color:var(--muted);word-break:break-word"></div>
-            <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:auto">
-              <button class="btn btn-ghost" type="button" id="configLogoutBtn">Cerrar sesión</button>
-            </div>
-          </div>
-
-          <form class="hero-card" id="deleteAccountForm" style="flex-direction:column;align-items:stretch;gap:.7rem;border-color:#fecaca;background:#fffafa">
-            <div>
-              <strong style="color:#b91c1c">Eliminar cuenta</strong>
-              <p style="margin:.2rem 0 0;color:var(--muted);font-size:.82rem">
-                Borra tu documento en <code>progreso_alumnos</code>, tu progreso local y tu usuario de Auth.
-              </p>
-            </div>
-
-            <label style="display:grid;gap:.25rem;font-size:.82rem;color:var(--muted)">
-              <span>Contraseña actual</span>
-              <input type="password" id="deleteAccountPass" required autocomplete="current-password" placeholder="Tu contraseña" />
-            </label>
-
-            <label style="display:grid;gap:.25rem;font-size:.82rem;color:var(--muted)">
-              <span>Escribe <strong>ELIMINAR</strong></span>
-              <input type="text" id="deleteAccountConfirm" required placeholder="ELIMINAR" />
-            </label>
-
-            <button class="btn btn-dark" type="submit" id="deleteAccountBtn" style="background:#b91c1c">
-              Eliminar cuenta definitivamente
-            </button>
-            <div id="deleteAccountStatus" style="font-size:.82rem;font-weight:600;min-height:1.1rem"></div>
-          </form>
-        </div>
-      </div>
-
-      <div class="two" id="perfilContent" style="display:none">
-        <form class="hero-card" id="perfilForm" style="flex-direction:column;align-items:stretch;gap:.8rem">
+        <form class="hero-card" id="perfilForm" style="flex-direction:column;align-items:stretch;gap:.8rem;background:#f8fafc">
           <div class="perfil-avatar-row">
             <div class="perfil-avatar-wrap">
               <img id="perfilAvatarPreview" class="perfil-avatar" alt="Foto de perfil" style="display:none" />
@@ -400,33 +445,35 @@
             </label>
           </div>
 
-          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
-            <span>Correo</span>
-            <input type="email" id="perfilEmail" disabled />
-          </label>
+          <div class="two" style="gap:.75rem">
+            <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+              <span>Correo</span>
+              <input type="email" id="perfilEmail" disabled />
+            </label>
 
-          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
-            <span>Nombre o apodo</span>
-            <input type="text" id="perfilNombre" placeholder="Ej. Mateo R." maxlength="60" />
-          </label>
+            <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+              <span>Nombre o apodo</span>
+              <input type="text" id="perfilNombre" placeholder="Ej. Mateo R." maxlength="60" />
+            </label>
 
-          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
-            <span>Instrumento principal</span>
-            <select id="perfilInstrumento">
-              <option value="Piano">Piano</option>
-              <option value="Guitarra">Guitarra</option>
-              <option value="Bajo">Bajo</option>
-            </select>
-          </label>
+            <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+              <span>Instrumento principal</span>
+              <select id="perfilInstrumento">
+                <option value="Piano">Piano</option>
+                <option value="Guitarra">Guitarra</option>
+                <option value="Bajo">Bajo</option>
+              </select>
+            </label>
 
-          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
-            <span>Nivel</span>
-            <select id="perfilNivel">
-              <option value="Principiante">Principiante</option>
-              <option value="Intermedio">Intermedio</option>
-              <option value="Avanzado">Avanzado</option>
-            </select>
-          </label>
+            <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+              <span>Nivel</span>
+              <select id="perfilNivel">
+                <option value="Principiante">Principiante</option>
+                <option value="Intermedio">Intermedio</option>
+                <option value="Avanzado">Avanzado</option>
+              </select>
+            </label>
+          </div>
 
           <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
             <span>Meta de práctica</span>
@@ -440,17 +487,44 @@
           <div id="perfilStatus" style="font-size:.85rem;font-weight:600;color:var(--emerald)"></div>
         </form>
 
-        <div class="dark-box" style="display:flex;flex-direction:column;justify-content:center;gap:.85rem">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <strong>Resumen de cuenta</strong>
-            <span class="tema-badge" id="perfilRolBadge" style="background:#ccfbf1;color:#0f766e">Alumno</span>
+        <div class="two" style="gap:1rem">
+          <div class="hero-card" style="flex-direction:column;align-items:stretch;gap:.7rem;background:#f8fafc">
+            <strong>Sesión activa</strong>
+            <div id="configCuentaEmail" style="font-size:.88rem;color:var(--muted);word-break:break-word"></div>
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:auto">
+              <button class="btn btn-ghost" type="button" id="configLogoutBtn">Cerrar sesión</button>
+            </div>
           </div>
-          <div style="font-size:2rem;font-weight:800;color:#2dd4bf" id="perfilPct">0%</div>
-          <div style="color:#cbd5e1;font-size:.9rem" id="perfilTemasResumen">0 / 0 temas completados</div>
-          <div class="tp-track">
-            <div class="tp-fill" id="perfilBarFill"></div>
-          </div>
+
+          <form class="hero-card" id="deleteAccountForm" style="flex-direction:column;align-items:stretch;gap:.7rem;border-color:#fecaca;background:#fffafa">
+            <div>
+              <strong style="color:#b91c1c">Eliminar cuenta</strong>
+              <p style="margin:.2rem 0 0;color:var(--muted);font-size:.82rem">
+                Borra tu documento en <code>progreso_alumnos</code>, tu progreso local y tu usuario de Auth.
+              </p>
+            </div>
+
+            <label style="display:grid;gap:.25rem;font-size:.82rem;color:var(--muted)">
+              <span>Contraseña actual</span>
+              <input type="password" id="deleteAccountPass" required autocomplete="current-password" placeholder="Tu contraseña" />
+            </label>
+
+            <label style="display:grid;gap:.25rem;font-size:.82rem;color:var(--muted)">
+              <span>Escribe <strong>ELIMINAR</strong></span>
+              <input type="text" id="deleteAccountConfirm" required placeholder="ELIMINAR" />
+            </label>
+
+            <button class="btn btn-dark" type="submit" id="deleteAccountBtn" style="background:#b91c1c">
+              Eliminar cuenta definitivamente
+            </button>
+            <div id="deleteAccountStatus" style="font-size:.82rem;font-weight:600;min-height:1.1rem"></div>
+          </form>
         </div>
+      </div>
+
+      <!-- Vista principal: MI TARJETA DE PERFIL destacada estilo comunidad -->
+      <div id="perfilContent" style="display:none">
+        <div id="miPerfilHeroCard"></div>
       </div>
 
       <div class="hero-card" id="comunidadPerfilBox" style="display:none;flex-direction:column;align-items:stretch;margin-top:1.15rem">
@@ -497,7 +571,7 @@
     </div>
   </footer>
 
-  <!--chat en vivo 1 a 1 (mismo modelo que el buzon de dudas)-->
+  <!--chat en vivo 1 a 1 (solo en Temario con sesion iniciada)-->
   <button class="dudas-fab chat-fab" id="chatFab" type="button" aria-expanded="false" style="display:none">
     <span class="dudas-dot"></span> Chat en vivo
   </button>
@@ -505,10 +579,17 @@
   <aside class="dudas-panel chat-panel" id="chatPanel" aria-hidden="true">
     <div class="dudas-head">
       <div>
-        <strong>Chat en vivo con el profesor</strong>
+        <strong>Chat en vivo</strong>
         <p id="chatPanelSub">Conversación privada 1 a 1.</p>
+        <div id="chatPresenceRow" class="chat-presence-row">
+          <span class="presence-dot" id="chatPresenceDot"></span>
+          <span id="chatPresenceText">Sin conexión</span>
+        </div>
       </div>
-      <button class="dudas-close" id="chatClose" type="button" aria-label="Cerrar">✕</button>
+      <div style="display:flex;align-items:center;gap:.35rem">
+        <button class="chat-clear-btn" id="chatClearBtn" type="button" title="Vaciar chat">Vaciar</button>
+        <button class="dudas-close" id="chatClose" type="button" aria-label="Cerrar">✕</button>
+      </div>
     </div>
 
     <div style="padding:.65rem .9rem 0;display:flex;flex-direction:column;gap:.55rem;flex:1;min-height:0">
@@ -534,8 +615,8 @@
   <aside class="dudas-panel" id="dudasPanel" aria-hidden="true">
     <div class="dudas-head">
       <div>
-        <strong>Buzón para el profesor</strong>
-        <p>Envía tu duda y le llega directo a tu profesor</p>
+        <strong>Buzón de clase Shalom</strong>
+        <p>Coloca las dudas que quieren que se resuelvan en clase</p>
       </div>
       <button class="dudas-close" id="dudasClose" type="button" aria-label="Cerrar">✕</button>
     </div>

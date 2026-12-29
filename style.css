@@ -827,3 +827,86 @@ button.btn:hover { transform: translateY(-1px); }
   border-color: var(--emerald);
   color: #fff;
 }
+
+/* PRESENCIA EN LÍNEA, VACIAR CHAT, TARJETA DESTACADA Y EDITOR DE QUIZ */
+.chat-clear-btn {
+  background: rgba(248, 113, 113, 0.16);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-radius: 8px;
+  padding: 0.28rem 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chat-clear-btn:hover {
+  background: #dc2626;
+  color: #fff;
+}
+.chat-presence-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.22rem;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+.presence-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #64748b;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.presence-dot.online {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+}
+.perfil-presence {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: #f1f5f9;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+}
+.perfil-presence.online {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+/* TARJETA DESTACADA DE MI PERFIL */
+.mi-perfil-hero {
+  max-width: 560px;
+  margin: 0 auto;
+  border-color: var(--emerald);
+  box-shadow: 0 20px 44px rgba(13, 148, 136, 0.16);
+}
+.mi-perfil-hero .perfil-card-banner {
+  height: 112px;
+  padding: 0.9rem 1.1rem;
+}
+.mi-perfil-hero .perfil-card-avatar-wrap {
+  width: 116px;
+  height: 116px;
+  margin: -58px auto 0.75rem;
+}
+.mi-perfil-hero .perfil-card-nombre {
+  font-size: 1.4rem;
+}
+.mi-perfil-progress {
+  width: 100%;
+  margin-top: 0.55rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.mi-perfil-progress-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
