@@ -36,14 +36,15 @@ function syncKPIs() {
 }
 syncKPIs();
 
-// NAV + SALTOS RÁPIDOS
+// NAV + SALTOS RÁPIDOS (incluye 'perfil')
 function goTab(tab) {
   const b = nav.querySelector(`button[data-tab="${tab}"]`);
-  if (!b) return;
+  const sec = document.getElementById(tab);
+  if (!b || !sec) return;
   nav.querySelectorAll('button').forEach(x => x.classList.remove('active'));
   document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
   b.classList.add('active');
-  document.getElementById(tab).classList.add('active');
+  sec.classList.add('active');
 }
 nav.addEventListener('click', e => {
   const b = e.target.closest('button[data-tab]');
@@ -88,7 +89,11 @@ function hitKey(n) {
   if (el) { el.classList.add('active'); setTimeout(() => el.classList.remove('active'), 360); }
 }
 const KMAP = {a:'C4',s:'D4',d:'E4',f:'F4',g:'G4',h:'A4',j:'B4',k:'C5'};
-window.onkeydown = e => { if (piano.classList.contains('active') && KMAP[e.key.toLowerCase()]) hitKey(KMAP[e.key.toLowerCase()]); };
+window.onkeydown = e => {
+  const tag = e.target?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (piano.classList.contains('active') && KMAP[e.key.toLowerCase()]) hitKey(KMAP[e.key.toLowerCase()]);
+};
 
 const PIANO_24 = [
   ['C','basico',['C4','E4','G4']], ['Dm','basico',['D4','F4','A4']], ['Em','basico',['E4','G4','B4']],
@@ -264,6 +269,7 @@ document.querySelectorAll('[data-ear]').forEach(b=>b.onclick=()=>{
   else{ earNow=0; earMsg.textContent='Era '+earType; }
   earStreak.textContent=earNow;
 });
+
 // FOOTER: estado del motor de audio + volver arriba + atajos
 document.getElementById('backToTop')?.addEventListener('click', () => {
   window.scrollTo({ top: 0, behavior: 'smooth' });

@@ -23,6 +23,7 @@
       <button data-tab="afinador">Afinador</button>
       <button data-tab="quiz">Quiz y Oído</button>
       <button data-tab="temario">Temario</button>
+      <button data-tab="perfil">Perfil</button>
     </nav>
   </header>
 
@@ -279,6 +280,116 @@
       </div>
 
       <div class="temario-list" id="temarioList"></div>
+    </section>
+
+    <!--perfil-->
+    <section id="perfil" class="section">
+      <div class="head">
+        <div>
+          <h2>Mi Perfil</h2>
+          <p>Administra tu foto de perfil, encuadre, datos personales y avance del curso.</p>
+        </div>
+      </div>
+
+      <div class="hero-card" id="perfilGuestMsg" style="flex-direction:column;align-items:flex-start;gap:.65rem">
+        <strong>Inicia sesión para ver y editar tu perfil</strong>
+        <p style="margin:0;color:var(--muted);font-size:.9rem">
+          Ve a la pestaña <strong>Temario</strong> para entrar con tu cuenta de alumno o crear una nueva.
+        </p>
+        <button class="btn btn-teal" type="button" data-jump="temario">Ir a Temario</button>
+      </div>
+
+      <div class="two" id="perfilContent" style="display:none">
+        <form class="hero-card" id="perfilForm" style="flex-direction:column;align-items:stretch;gap:.8rem">
+          <div class="perfil-avatar-row">
+            <div class="perfil-avatar-wrap">
+              <img id="perfilAvatarPreview" class="perfil-avatar" alt="Foto de perfil" style="display:none" />
+              <div id="perfilAvatarFallback" class="perfil-avatar perfil-avatar-fallback">S</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:.45rem;flex:1;min-width:210px">
+              <strong style="font-size:.95rem">Foto de perfil</strong>
+              <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+                <label class="btn btn-ghost" style="display:inline-block;cursor:pointer;text-align:center">
+                  Elegir foto de perfil
+                  <input type="file" id="perfilFotoFile" accept="image/*" hidden />
+                </label>
+                <button class="btn btn-ghost" type="button" id="perfilFotoRemove" style="display:none">Quitar foto</button>
+              </div>
+              <small style="color:var(--muted);font-size:.76rem">Se recorta y comprime sola en tu navegador (sin costo extra).</small>
+            </div>
+          </div>
+
+          <div id="perfilCropControls" class="perfil-crop-box" style="display:none">
+            <div class="perfil-crop-head">
+              <strong>Centrar foto</strong>
+              <button class="btn btn-ghost" type="button" id="perfilCropReset" style="padding:.3rem .65rem;font-size:.78rem">Centrar auto</button>
+            </div>
+            <label class="perfil-slider">
+              <span>Horizontal (izq / der)</span>
+              <input type="range" id="perfilCropX" min="0" max="100" value="50" />
+            </label>
+            <label class="perfil-slider">
+              <span>Vertical (arriba / abajo)</span>
+              <input type="range" id="perfilCropY" min="0" max="100" value="25" />
+            </label>
+            <label class="perfil-slider">
+              <span>Zoom</span>
+              <input type="range" id="perfilCropZoom" min="100" max="200" value="100" />
+            </label>
+          </div>
+
+          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+            <span>Correo</span>
+            <input type="email" id="perfilEmail" disabled />
+          </label>
+
+          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+            <span>Nombre o apodo</span>
+            <input type="text" id="perfilNombre" placeholder="Ej. Mateo R." maxlength="60" />
+          </label>
+
+          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+            <span>Instrumento principal</span>
+            <select id="perfilInstrumento">
+              <option value="Piano">Piano</option>
+              <option value="Guitarra">Guitarra</option>
+              <option value="Bajo">Bajo</option>
+            </select>
+          </label>
+
+          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+            <span>Nivel</span>
+            <select id="perfilNivel">
+              <option value="Principiante">Principiante</option>
+              <option value="Intermedio">Intermedio</option>
+              <option value="Avanzado">Avanzado</option>
+            </select>
+          </label>
+
+          <label style="display:grid;gap:.25rem;font-size:.85rem;color:var(--muted)">
+            <span>Meta de práctica</span>
+            <input type="text" id="perfilMeta" placeholder="Ej. Practicar 20 min al día" maxlength="120" />
+          </label>
+
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <button class="btn btn-teal" type="submit" id="perfilSaveBtn">Guardar perfil</button>
+            <button class="btn btn-ghost" type="button" id="perfilLogoutBtn">Cerrar sesión</button>
+          </div>
+          <div id="perfilStatus" style="font-size:.85rem;font-weight:600;color:var(--emerald)"></div>
+        </form>
+
+        <div class="dark-box" style="display:flex;flex-direction:column;justify-content:center;gap:.85rem">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <strong>Resumen de cuenta</strong>
+            <span class="tema-badge" id="perfilRolBadge" style="background:#ccfbf1;color:#0f766e">Alumno</span>
+          </div>
+          <div style="font-size:2rem;font-weight:800;color:#2dd4bf" id="perfilPct">0%</div>
+          <div style="color:#cbd5e1;font-size:.9rem" id="perfilTemasResumen">0 / 0 temas completados</div>
+          <div class="tp-track">
+            <div class="tp-fill" id="perfilBarFill"></div>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 
