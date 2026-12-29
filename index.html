@@ -245,7 +245,7 @@
       <div class="hero-card" id="profProgressPanel" style="display:none;flex-direction:column;align-items:stretch;margin-bottom:1rem">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
           <strong>Progreso de alumnos</strong>
-          <span id="profProgressCount" style="color:var(--muted);font-size:.85rem">0 alumnos</span>
+          <span id="profProgressCount" style="color:var(--muted);font-size:.85rem;flex-shrink:0;white-space:nowrap">0 alumnos</span>
         </div>
         <div id="profProgressList" style="margin-top:.65rem;display:grid;gap:.45rem"></div>
       </div>
@@ -289,6 +289,23 @@
           <h2>Mi Perfil</h2>
           <p>Administra tu foto de perfil, encuadre, datos personales y avance del curso.</p>
         </div>
+        <div class="toolbar">
+          <button
+            class="btn btn-ghost perfil-gear-btn"
+            type="button"
+            id="perfilGearBtn"
+            aria-label="Configuración de cuenta"
+            aria-expanded="false"
+            title="Configuración de cuenta"
+            style="display:none"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span>Configuración</span>
+          </button>
+        </div>
       </div>
 
       <div class="hero-card" id="perfilGuestMsg" style="flex-direction:column;align-items:flex-start;gap:.65rem">
@@ -297,6 +314,51 @@
           Ve a la pestaña <strong>Temario</strong> para entrar con tu cuenta de alumno o crear una nueva.
         </p>
         <button class="btn btn-teal" type="button" data-jump="temario">Ir a Temario</button>
+      </div>
+
+      <!-- Panel de configuración dentro de Perfil -->
+      <div class="hero-card perfil-config-panel" id="perfilConfigPanel" style="display:none;flex-direction:column;align-items:stretch;gap:1rem;margin-bottom:1.15rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
+          <div>
+            <strong style="font-size:1.05rem">Configuración de cuenta</strong>
+            <p style="margin:.15rem 0 0;color:var(--muted);font-size:.84rem">Sesión y eliminación segura de tu cuenta.</p>
+          </div>
+          <button class="btn btn-ghost" type="button" id="perfilConfigCloseBtn">Volver al perfil</button>
+        </div>
+
+        <div class="two" style="gap:1rem">
+          <div class="hero-card" style="flex-direction:column;align-items:stretch;gap:.7rem;background:#f8fafc">
+            <strong>Sesión activa</strong>
+            <div id="configCuentaEmail" style="font-size:.88rem;color:var(--muted);word-break:break-word"></div>
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:auto">
+              <button class="btn btn-ghost" type="button" id="configLogoutBtn">Cerrar sesión</button>
+            </div>
+          </div>
+
+          <form class="hero-card" id="deleteAccountForm" style="flex-direction:column;align-items:stretch;gap:.7rem;border-color:#fecaca;background:#fffafa">
+            <div>
+              <strong style="color:#b91c1c">Eliminar cuenta</strong>
+              <p style="margin:.2rem 0 0;color:var(--muted);font-size:.82rem">
+                Borra tu documento en <code>progreso_alumnos</code>, tu progreso local y tu usuario de Auth.
+              </p>
+            </div>
+
+            <label style="display:grid;gap:.25rem;font-size:.82rem;color:var(--muted)">
+              <span>Contraseña actual</span>
+              <input type="password" id="deleteAccountPass" required autocomplete="current-password" placeholder="Tu contraseña" />
+            </label>
+
+            <label style="display:grid;gap:.25rem;font-size:.82rem;color:var(--muted)">
+              <span>Escribe <strong>ELIMINAR</strong></span>
+              <input type="text" id="deleteAccountConfirm" required placeholder="ELIMINAR" />
+            </label>
+
+            <button class="btn btn-dark" type="submit" id="deleteAccountBtn" style="background:#b91c1c">
+              Eliminar cuenta definitivamente
+            </button>
+            <div id="deleteAccountStatus" style="font-size:.82rem;font-weight:600;min-height:1.1rem"></div>
+          </form>
+        </div>
       </div>
 
       <div class="two" id="perfilContent" style="display:none">
@@ -390,6 +452,17 @@
           </div>
         </div>
       </div>
+
+      <div class="hero-card" id="comunidadPerfilBox" style="display:none;flex-direction:column;align-items:stretch;margin-top:1.15rem">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
+          <div>
+            <strong>Compañeros y profesor</strong>
+            <p style="margin:.15rem 0 0;color:var(--muted);font-size:.85rem">Perfiles visibles para la clase.</p>
+          </div>
+          <span id="comunidadCount" style="color:var(--muted);font-size:.85rem;flex-shrink:0;white-space:nowrap">0 miembros</span>
+        </div>
+        <div id="comunidadList" class="comunidad-grid" style="margin-top:.85rem"></div>
+      </div>
     </section>
   </main>
 
@@ -423,6 +496,35 @@
       </div>
     </div>
   </footer>
+
+  <!--chat en vivo 1 a 1 (mismo modelo que el buzon de dudas)-->
+  <button class="dudas-fab chat-fab" id="chatFab" type="button" aria-expanded="false" style="display:none">
+    <span class="dudas-dot"></span> Chat en vivo
+  </button>
+
+  <aside class="dudas-panel chat-panel" id="chatPanel" aria-hidden="true">
+    <div class="dudas-head">
+      <div>
+        <strong>Chat en vivo con el profesor</strong>
+        <p id="chatPanelSub">Conversación privada 1 a 1.</p>
+      </div>
+      <button class="dudas-close" id="chatClose" type="button" aria-label="Cerrar">✕</button>
+    </div>
+
+    <div style="padding:.65rem .9rem 0;display:flex;flex-direction:column;gap:.55rem;flex:1;min-height:0">
+      <select id="chatAlumnoSelect" style="display:none;width:100%"></select>
+
+      <div id="chatMessagesList" style="display:flex;flex-direction:column;gap:.5rem;max-height:290px;overflow-y:auto;padding:.7rem;border:1px solid var(--border);border-radius:12px;background:#f8fafc"></div>
+
+      <form id="chatSendForm" class="dudas-form" style="padding:0 0 .85rem">
+        <div style="display:flex;gap:.45rem">
+          <input id="chatMessageInput" type="text" maxlength="1000" placeholder="Escribe un mensaje..." autocomplete="off" style="flex:1" />
+          <button id="chatSendBtn" class="btn btn-teal" type="submit">Enviar</button>
+        </div>
+        <div class="dudas-status" id="chatStatus" role="status"></div>
+      </form>
+    </div>
+  </aside>
 
   <!--chat para dudas-->
   <button class="dudas-fab" id="dudasFab" type="button" aria-expanded="false">
@@ -463,6 +565,49 @@
       <div class="dudas-status" id="dudasStatus" role="status"></div>
     </form>
   </aside>
+
+  <!-- Modal de habilidades y gestión del profesor -->
+  <div class="prof-modal-backdrop" id="profAlumnoModal" aria-hidden="true">
+    <div class="prof-modal" role="dialog" aria-modal="true" aria-labelledby="profModalTitle">
+      <div class="prof-modal-head">
+        <div>
+          <strong id="profModalTitle">Habilidades del alumno</strong>
+          <div id="profModalSub" style="font-size:.8rem;color:#94a3b8"></div>
+        </div>
+        <button class="dudas-close" type="button" id="profModalClose" aria-label="Cerrar">✕</button>
+      </div>
+      <form class="prof-modal-body" id="profAlumnoForm">
+        <div id="profModalStats" style="font-size:.86rem;color:var(--muted)"></div>
+
+        <label style="display:grid;gap:.25rem;font-size:.85rem;font-weight:600">
+          <span>Nivel asignado</span>
+          <select id="profModalNivel">
+            <option value="Principiante">Principiante</option>
+            <option value="Intermedio">Intermedio</option>
+            <option value="Avanzado">Avanzado</option>
+          </select>
+        </label>
+
+        <div style="display:grid;gap:.35rem">
+          <span style="font-size:.85rem;font-weight:600">Habilidades / insignias</span>
+          <div class="skills-picker" id="profModalSkills"></div>
+        </div>
+
+        <label style="display:grid;gap:.25rem;font-size:.85rem;font-weight:600">
+          <span>Observación del profesor</span>
+          <textarea id="profModalNota" rows="3" maxlength="240" placeholder="Ej. Muy buen pulso en acordes con cejilla; practicar arpegios." style="width:100%;resize:vertical;padding:.6rem .8rem;border-radius:10px;border:1px solid var(--border);font-family:inherit"></textarea>
+        </label>
+
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:space-between">
+          <button class="btn btn-ghost" type="button" id="profModalResetDone">Reiniciar avance</button>
+          <div style="display:flex;gap:.45rem">
+            <button class="btn btn-ghost" type="button" id="profModalCancel">Cancelar</button>
+            <button class="btn btn-teal" type="submit">Guardar cambios</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <script type="module" src="./firebase-temario.js"></script>
 </body>

@@ -5,7 +5,10 @@ import {
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  deleteUser
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getFirestore,
@@ -40,6 +43,16 @@ const progresoCol = collection(db, "progreso_alumnos");
 // UID del profesor (coincide con las reglas de Firestore)
 const PROF_UID = "AhWGRsGwg0ZaQNqhSJJwVQQ3DAf2";
 
+// Catálogo de habilidades que el profesor puede asignar
+const HABILIDADES_CATALOGO = [
+  "Ritmo firme",
+  "Buen oído",
+  "Cejillas limpias",
+  "Lectura",
+  "Groove",
+  "Ensamble"
+];
+
 // Progreso individual del alumno (se guarda en su navegador si es invitado)
 const KEY_DONE = "shalom_temario_done_v1";
 let TEMARIO_DATA = [];
@@ -50,6 +63,9 @@ let currentUser = null;
 let isProf = false;
 let unsubProgreso = null;
 let unsubAlumnoDoc = null;
+let unsubChat = null;
+let activeChatAlumnoUid = null;
+let chatPanelOpen = false;
 
 // Estado del perfil del usuario actual
 let currentProfile = {
@@ -57,12 +73,23 @@ let currentProfile = {
   instrumentoPrincipal: "Piano",
   nivel: "Principiante",
   metaSemanal: "",
-  photoData: ""
+  photoData: "",
+  habilidadesProfe: [],
+  notaProfesor: ""
 };
 
 // Estado de recorte / encuadre de foto en vivo
 let cropSourceImg = null;
 let cropSettings = { x: 50, y: 25, zoom: 100 };
+
+// Estado del modal de habilidades del profesor
+let alumnoEditandoModal = null;
+let habilidadesSeleccionadas = [];
+
+// Estado del panel de configuración dentro de Perfil + borrado seguro
+let configPanelOpen = false;
+let failedDeleteAttempts = 0;
+let deleteLockUntil = 0;
 
 // Referencias UI - Temario
 const list = document.getElementById("temarioList");
@@ -125,6 +152,48 @@ const perfilPct = document.getElementById("perfilPct");
 const perfilTemasResumen = document.getElementById("perfilTemasResumen");
 const perfilBarFill = document.getElementById("perfilBarFill");
 
+// Referencias UI - Configuración dentro de Perfil + Eliminación segura
+const perfilGearBtn = document.getElementById("perfilGearBtn");
+const perfilConfigPanel = document.getElementById("perfilConfigPanel");
+const perfilConfigCloseBtn = document.getElementById("perfilConfigCloseBtn");
+const configCuentaEmail = document.getElementById("configCuentaEmail");
+const configLogoutBtn = document.getElementById("configLogoutBtn");
+const deleteAccountForm = document.getElementById("deleteAccountForm");
+const deleteAccountPass = document.getElementById("deleteAccountPass");
+const deleteAccountConfirm = document.getElementById("deleteAccountConfirm");
+const deleteAccountBtn = document.getElementById("deleteAccountBtn");
+const deleteAccountStatus = document.getElementById("deleteAccountStatus");
+
+// Referencias UI - Chat flotante en vivo 1 a 1 (Alumno <-> Profesor)
+const chatFab = document.getElementById("chatFab");
+const chatPanel = document.getElementById("chatPanel");
+const chatClose = document.getElementById("chatClose");
+const chatPanelSub = document.getElementById("chatPanelSub");
+const chatAlumnoSelect = document.getElementById("chatAlumnoSelect");
+const chatMessagesList = document.getElementById("chatMessagesList");
+const chatSendForm = document.getElementById("chatSendForm");
+const chatMessageInput = document.getElementById("chatMessageInput");
+const chatSendBtn = document.getElementById("chatSendBtn");
+const chatStatus = document.getElementById("chatStatus");
+
+// Referencias UI - Comunidad (compañeros y profesor)
+const comunidadPerfilBox = document.getElementById("comunidadPerfilBox");
+const comunidadCount = document.getElementById("comunidadCount");
+const comunidadList = document.getElementById("comunidadList");
+
+// Referencias UI - Modal del profesor
+const profAlumnoModal = document.getElementById("profAlumnoModal");
+const profModalTitle = document.getElementById("profModalTitle");
+const profModalSub = document.getElementById("profModalSub");
+const profModalStats = document.getElementById("profModalStats");
+const profModalNivel = document.getElementById("profModalNivel");
+const profModalSkills = document.getElementById("profModalSkills");
+const profModalNota = document.getElementById("profModalNota");
+const profAlumnoForm = document.getElementById("profAlumnoForm");
+const profModalClose = document.getElementById("profModalClose");
+const profModalCancel = document.getElementById("profModalCancel");
+const profModalResetDone = document.getElementById("profModalResetDone");
+
 function escapeHtml(str = "") {
   return String(str)
     .replace(/&/g, "&amp;")
@@ -159,6 +228,208 @@ function getInitials(label = "") {
   if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
   return clean.slice(0, 2).toUpperCase();
 }
+
+function setDeleteAccountStatus(msg, color = "var(--muted)") {
+  if (!deleteAccountStatus) return;
+  deleteAccountStatus.style.color = color;
+  deleteAccountStatus.textContent = msg;
+}
+
+function setPerfilConfigOpen(open) {
+  const canOpen = Boolean(open && currentUser);
+  configPanelOpen = canOpen;
+
+  if (perfilConfigPanel) {
+    perfilConfigPanel.style.display = canOpen ? "flex" : "none";
+  }
+  if (perfilGearBtn) {
+    perfilGearBtn.classList.toggle("active", canOpen);
+    perfilGearBtn.setAttribute("aria-expanded", String(canOpen));
+  }
+  if (configCuentaEmail) {
+    configCuentaEmail.textContent = currentUser?.email || "";
+  }
+}
+
+function syncPerfilConfigVisibility() {
+  const loggedIn = Boolean(currentUser);
+  if (perfilGearBtn) {
+    perfilGearBtn.style.display = loggedIn ? "inline-flex" : "none";
+  }
+  if (!loggedIn) {
+    setPerfilConfigOpen(false);
+    setDeleteAccountStatus("");
+  } else if (configCuentaEmail) {
+    configCuentaEmail.textContent = currentUser.email || "";
+  }
+}
+
+// --- Chat flotante en vivo 1 a 1 (Alumno <-> Profesor) ---
+function isTemarioTabActive() {
+  const temarioSection = document.getElementById("temario");
+  if (temarioSection?.classList.contains("active")) return true;
+  const navBtn = document.querySelector('#nav button[data-tab="temario"]');
+  return Boolean(navBtn?.classList.contains("active"));
+}
+
+function clearChatListener() {
+  if (unsubChat) {
+    unsubChat();
+    unsubChat = null;
+  }
+}
+
+function setChatStatus(msg, color = "var(--muted)") {
+  if (!chatStatus) return;
+  chatStatus.style.color = color;
+  chatStatus.textContent = msg;
+}
+
+function subscribeChatThread(alumnoUid) {
+  clearChatListener();
+  activeChatAlumnoUid = alumnoUid || null;
+  setChatStatus("");
+
+  if (!currentUser || !activeChatAlumnoUid) {
+    if (chatMessagesList) {
+      chatMessagesList.innerHTML = `<div class="chat-msg-text" style="color:var(--muted)">Selecciona un alumno para ver el chat.</div>`;
+    }
+    return;
+  }
+
+  if (chatPanelSub) {
+    const alumnoDoc = ALUMNOS_PROGRESO.find(a => a.id === activeChatAlumnoUid);
+    const nombreAlumno = alumnoDoc?.nombre || alumnoDoc?.email || "Alumno";
+    chatPanelSub.textContent = isProf
+      ? `Conversación privada con ${nombreAlumno}.`
+      : "Conversación privada con el profesor.";
+  }
+
+  const msgsCol = collection(db, "chats_directos", activeChatAlumnoUid, "mensajes");
+  const qMsgs = query(msgsCol, orderBy("createdAt", "asc"));
+
+  unsubChat = onSnapshot(
+    qMsgs,
+    snap => {
+      if (!chatMessagesList) return;
+      if (snap.empty) {
+        chatMessagesList.innerHTML = `<div class="chat-msg-text" style="color:var(--muted)">Aún no hay mensajes. Escribe el primero.</div>`;
+        return;
+      }
+
+      chatMessagesList.innerHTML = snap.docs
+        .map(d => {
+          const m = d.data();
+          const esMio = m.senderUid === currentUser.uid;
+          const autor = m.senderRole === "profesor" ? "Profesor" : "Alumno";
+          return `
+            <div class="chat-msg ${esMio ? "mine" : ""}">
+              <div class="chat-msg-meta">${escapeHtml(autor)}</div>
+              <div class="chat-msg-text">${escapeHtml(m.text || "")}</div>
+            </div>
+          `;
+        })
+        .join("");
+
+      chatMessagesList.scrollTop = chatMessagesList.scrollHeight;
+    },
+    err => {
+      console.error("Error leyendo chat:", err);
+      setChatStatus(`No se pudo cargar el chat (${err.code || "firestore"}).`, "#b91c1c");
+    }
+  );
+}
+
+function renderChatSelector() {
+  if (!chatAlumnoSelect) return;
+  if (!isProf) {
+    chatAlumnoSelect.style.display = "none";
+    return;
+  }
+
+  const alumnos = ALUMNOS_PROGRESO.filter(a => a.id !== PROF_UID);
+  chatAlumnoSelect.style.display = "block";
+
+  const prevValue = activeChatAlumnoUid;
+  chatAlumnoSelect.innerHTML = alumnos.length
+    ? alumnos
+        .map(a => {
+          const label = a.nombre || a.email || a.id;
+          return `<option value="${escapeHtml(a.id)}">${escapeHtml(label)}</option>`;
+        })
+        .join("")
+    : `<option value="">Sin alumnos registrados</option>`;
+
+  const nextUid = prevValue && alumnos.some(a => a.id === prevValue)
+    ? prevValue
+    : (alumnos[0]?.id || null);
+
+  if (nextUid) chatAlumnoSelect.value = nextUid;
+  if (chatPanelOpen && isTemarioTabActive() && (nextUid !== activeChatAlumnoUid || !unsubChat)) {
+    subscribeChatThread(nextUid);
+  }
+}
+
+function setChatPanelOpen(open) {
+  const canOpen = Boolean(open && currentUser && isTemarioTabActive());
+  chatPanelOpen = canOpen;
+
+  if (chatPanel) {
+    chatPanel.classList.toggle("open", canOpen);
+    chatPanel.setAttribute("aria-hidden", String(!canOpen));
+  }
+  if (chatFab) {
+    chatFab.setAttribute("aria-expanded", String(canOpen));
+  }
+
+  if (canOpen) {
+    if (isProf) {
+      renderChatSelector();
+      subscribeChatThread(chatAlumnoSelect?.value || activeChatAlumnoUid || null);
+    } else {
+      subscribeChatThread(currentUser.uid);
+    }
+    setTimeout(() => chatMessageInput?.focus(), 60);
+  } else {
+    clearChatListener();
+  }
+}
+
+function syncChatVisibility() {
+  if (!chatFab) return;
+  const inTemario = isTemarioTabActive();
+
+  if (!currentUser || !inTemario) {
+    chatFab.style.display = "none";
+    setChatPanelOpen(false);
+    if (!currentUser) activeChatAlumnoUid = null;
+    return;
+  }
+
+  chatFab.style.display = "inline-flex";
+  if (isProf) {
+    renderChatSelector();
+  } else if (chatAlumnoSelect) {
+    chatAlumnoSelect.style.display = "none";
+  }
+
+  if (chatPanelOpen) {
+    if (isProf) {
+      renderChatSelector();
+    } else if (activeChatAlumnoUid !== currentUser.uid || !unsubChat) {
+      subscribeChatThread(currentUser.uid);
+    }
+  }
+}
+
+// Re-evaluar visibilidad del chat flotante al cambiar de pestaña
+document.addEventListener("click", e => {
+  const target = e.target;
+  if (!(target instanceof Element)) return;
+  if (target.closest("#nav button[data-tab], [data-jump]")) {
+    requestAnimationFrame(syncChatVisibility);
+  }
+});
 
 // Carga imagen desde archivo para recortar en el navegador
 function loadImageFromFile(file) {
@@ -234,6 +505,149 @@ temaForm?.addEventListener("keydown", e => e.stopPropagation());
 profLoginForm?.addEventListener("keydown", e => e.stopPropagation());
 alumnoLoginForm?.addEventListener("keydown", e => e.stopPropagation());
 perfilForm?.addEventListener("keydown", e => e.stopPropagation());
+profAlumnoForm?.addEventListener("keydown", e => e.stopPropagation());
+deleteAccountForm?.addEventListener("keydown", e => e.stopPropagation());
+chatSendForm?.addEventListener("keydown", e => e.stopPropagation());
+
+// Toggle del panel de configuración dentro de Perfil
+perfilGearBtn?.addEventListener("click", () => {
+  if (!currentUser) return;
+  setPerfilConfigOpen(!configPanelOpen);
+  if (configPanelOpen) {
+    perfilConfigPanel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+});
+
+perfilConfigCloseBtn?.addEventListener("click", () => setPerfilConfigOpen(false));
+configLogoutBtn?.addEventListener("click", () => signOut(auth));
+
+// Eventos del chat flotante 1 a 1
+chatFab?.addEventListener("click", () => {
+  if (!currentUser || !isTemarioTabActive()) return;
+  setChatPanelOpen(!chatPanelOpen);
+});
+
+chatClose?.addEventListener("click", () => setChatPanelOpen(false));
+
+chatAlumnoSelect?.addEventListener("change", () => {
+  if (chatPanelOpen && isTemarioTabActive()) {
+    subscribeChatThread(chatAlumnoSelect.value || null);
+  } else {
+    activeChatAlumnoUid = chatAlumnoSelect.value || null;
+  }
+});
+
+chatSendForm?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!currentUser || !activeChatAlumnoUid || !isTemarioTabActive()) return;
+
+  const text = (chatMessageInput?.value || "").trim();
+  if (!text) return;
+
+  if (chatSendBtn) chatSendBtn.disabled = true;
+  setChatStatus("");
+
+  try {
+    const msgsCol = collection(db, "chats_directos", activeChatAlumnoUid, "mensajes");
+    await addDoc(msgsCol, {
+      alumnoUid: activeChatAlumnoUid,
+      senderUid: currentUser.uid,
+      senderRole: isProf ? "profesor" : "alumno",
+      text,
+      createdAt: serverTimestamp()
+    });
+    if (chatMessageInput) chatMessageInput.value = "";
+  } catch (err) {
+    setChatStatus(`No se pudo enviar (${err?.code || "firestore"}).`, "#b91c1c");
+  } finally {
+    if (chatSendBtn) chatSendBtn.disabled = false;
+  }
+});
+
+// Eliminación segura de cuenta (reautenticación + confirmación ELIMINAR + limpieza)
+deleteAccountForm?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!currentUser || !currentUser.email) return;
+
+  const now = Date.now();
+  if (now < deleteLockUntil) {
+    const secs = Math.ceil((deleteLockUntil - now) / 1000);
+    setDeleteAccountStatus(`Demasiados intentos. Espera ${secs}s para reintentar.`, "#b91c1c");
+    return;
+  }
+
+  if (isProf) {
+    setDeleteAccountStatus("La cuenta del profesor no se puede eliminar desde aquí.", "#b91c1c");
+    return;
+  }
+
+  const pass = deleteAccountPass?.value || "";
+  const confirmText = (deleteAccountConfirm?.value || "").trim();
+
+  if (confirmText !== "ELIMINAR") {
+    setDeleteAccountStatus("Escribe ELIMINAR exactamente para confirmar.", "#b91c1c");
+    return;
+  }
+
+  if (deleteAccountBtn) {
+    deleteAccountBtn.disabled = true;
+    deleteAccountBtn.textContent = "Verificando...";
+  }
+  setDeleteAccountStatus("Reautenticando tu sesión...");
+
+  try {
+    const userToDelete = currentUser;
+    const credential = EmailAuthProvider.credential(userToDelete.email, pass);
+    await reauthenticateWithCredential(userToDelete, credential);
+    failedDeleteAttempts = 0;
+
+    setDeleteAccountStatus("Eliminando progreso y cuenta...");
+    clearListeners();
+
+    let firestoreDocDeleted = true;
+    try {
+      await deleteDoc(doc(db, "progreso_alumnos", userToDelete.uid));
+    } catch (docErr) {
+      if (docErr?.code === "permission-denied") {
+        firestoreDocDeleted = false;
+        console.warn("No se pudo borrar progreso_alumnos/{uid} por reglas de Firestore; se continuará con deleteUser.");
+      } else {
+        throw docErr;
+      }
+    }
+
+    await deleteUser(userToDelete);
+
+    TEMARIO_DONE = [];
+    localStorage.removeItem(KEY_DONE);
+    deleteAccountForm.reset();
+    setPerfilConfigOpen(false);
+
+    if (!firestoreDocDeleted) {
+      alert("Tu cuenta de acceso se eliminó, pero el documento en progreso_alumnos quedó pendiente por permisos de Firestore.");
+    }
+  } catch (err) {
+    failedDeleteAttempts += 1;
+    if (failedDeleteAttempts >= 3) {
+      deleteLockUntil = Date.now() + 60_000;
+      failedDeleteAttempts = 0;
+    }
+
+    const code = err?.code || "auth/error";
+    const msg =
+      code === "auth/wrong-password" || code === "auth/invalid-credential"
+        ? "Contraseña incorrecta. No se eliminó la cuenta."
+        : code === "auth/too-many-requests"
+          ? "Demasiadas solicitudes en Firebase. Intenta más tarde."
+          : `No se pudo eliminar la cuenta (${code}).`;
+    setDeleteAccountStatus(msg, "#b91c1c");
+  } finally {
+    if (deleteAccountBtn) {
+      deleteAccountBtn.disabled = false;
+      deleteAccountBtn.textContent = "Eliminar cuenta definitivamente";
+    }
+  }
+});
 
 function saveDoneLocal() {
   localStorage.setItem(KEY_DONE, JSON.stringify(TEMARIO_DONE));
@@ -267,6 +681,8 @@ function renderAvatarPreview() {
 
 function renderPerfilUI() {
   if (!perfilGuestMsg || !perfilContent) return;
+
+  syncPerfilConfigVisibility();
 
   if (!currentUser) {
     perfilGuestMsg.style.display = "flex";
@@ -330,6 +746,208 @@ function updateProgress() {
   if (tpFill) tpFill.style.width = pct + "%";
   if (tpText) tpText.textContent = `${done} / ${total} temas (${pct}%)`;
   renderPerfilUI();
+}
+
+// Modal de habilidades y gestión del profesor
+function cerrarModalProfesor() {
+  alumnoEditandoModal = null;
+  habilidadesSeleccionadas = [];
+  profAlumnoModal?.classList.remove("open");
+  profAlumnoModal?.setAttribute("aria-hidden", "true");
+  document.body.style.overflow = "";
+}
+
+function renderChipsHabilidadesModal() {
+  if (!profModalSkills) return;
+  profModalSkills.innerHTML = HABILIDADES_CATALOGO.map(skill => {
+    const active = habilidadesSeleccionadas.includes(skill);
+    return `<button type="button" class="skill-chip-btn ${active ? "active" : ""}" data-skill="${escapeHtml(skill)}">${escapeHtml(skill)}</button>`;
+  }).join("");
+
+  profModalSkills.querySelectorAll("[data-skill]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const sk = btn.getAttribute("data-skill");
+      if (!sk) return;
+      if (habilidadesSeleccionadas.includes(sk)) {
+        habilidadesSeleccionadas = habilidadesSeleccionadas.filter(x => x !== sk);
+      } else {
+        habilidadesSeleccionadas.push(sk);
+      }
+      renderChipsHabilidadesModal();
+    });
+  });
+}
+
+function abrirModalProfesor(miembro) {
+  if (!isProf || !miembro) return;
+  alumnoEditandoModal = miembro;
+
+  const totalActual = TEMARIO_DATA.length;
+  const doneIds = Array.isArray(miembro.doneIds) ? miembro.doneIds : [];
+  const doneActual = totalActual
+    ? TEMARIO_DATA.filter(t => doneIds.includes(t.id)).length
+    : (miembro.doneCount || 0);
+  const pctActual = totalActual ? Math.round((doneActual / totalActual) * 100) : (miembro.pct || 0);
+
+  if (profModalTitle) profModalTitle.textContent = miembro.nombre || miembro.email || "Alumno";
+  if (profModalSub) profModalSub.textContent = `${miembro.instrumentoPrincipal || "Música"} · ${miembro.email || ""}`;
+  if (profModalStats) profModalStats.textContent = `Avance: ${doneActual} / ${totalActual} temas (${pctActual}%)`;
+  if (profModalNivel) profModalNivel.value = miembro.nivel || "Principiante";
+  if (profModalNota) profModalNota.value = miembro.notaProfesor || "";
+
+  habilidadesSeleccionadas = Array.isArray(miembro.habilidadesProfe) ? [...miembro.habilidadesProfe] : [];
+  renderChipsHabilidadesModal();
+
+  profAlumnoModal?.classList.add("open");
+  profAlumnoModal?.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+}
+
+profModalClose?.addEventListener("click", cerrarModalProfesor);
+profModalCancel?.addEventListener("click", cerrarModalProfesor);
+profAlumnoModal?.addEventListener("click", e => {
+  if (e.target === profAlumnoModal) cerrarModalProfesor();
+});
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (profAlumnoModal?.classList.contains("open")) {
+    cerrarModalProfesor();
+    return;
+  }
+  if (chatPanelOpen) {
+    setChatPanelOpen(false);
+  }
+});
+
+profModalResetDone?.addEventListener("click", async () => {
+  if (!isProf || !alumnoEditandoModal) return;
+  if (!confirm(`¿Reiniciar el avance de temas de ${alumnoEditandoModal.nombre || alumnoEditandoModal.email || "este alumno"}?`)) return;
+  await setDoc(
+    doc(db, "progreso_alumnos", alumnoEditandoModal.id),
+    { doneIds: [], doneCount: 0, pct: 0, updatedAt: serverTimestamp() },
+    { merge: true }
+  );
+  cerrarModalProfesor();
+});
+
+profAlumnoForm?.addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!isProf || !alumnoEditandoModal) return;
+
+  await setDoc(
+    doc(db, "progreso_alumnos", alumnoEditandoModal.id),
+    {
+      nivel: profModalNivel?.value || "Principiante",
+      habilidadesProfe: habilidadesSeleccionadas,
+      notaProfesor: (profModalNota?.value || "").trim(),
+      updatedAt: serverTimestamp()
+    },
+    { merge: true }
+  );
+  cerrarModalProfesor();
+});
+
+// Tarjetas verticales de comunidad (compañeros + profesor + habilidades del profesor)
+function renderComunidadPerfiles() {
+  if (!comunidadPerfilBox || !comunidadList || !comunidadCount) return;
+
+  if (!currentUser) {
+    comunidadPerfilBox.style.display = "none";
+    return;
+  }
+
+  comunidadPerfilBox.style.display = "flex";
+  const totalActual = TEMARIO_DATA.length;
+
+  const miembros = [...ALUMNOS_PROGRESO].sort((a, b) => {
+    if (a.id === PROF_UID) return -1;
+    if (b.id === PROF_UID) return 1;
+    return (b.pct || 0) - (a.pct || 0);
+  });
+
+  comunidadCount.textContent = `${miembros.length} ${miembros.length === 1 ? "miembro" : "miembros"}`;
+
+  if (!miembros.length) {
+    comunidadList.innerHTML = `<div style="color:var(--muted);font-size:.9rem;">Aún no hay perfiles publicados.</div>`;
+    return;
+  }
+
+  comunidadList.innerHTML = miembros
+    .map(m => {
+      const esProfe = m.id === PROF_UID;
+      const esYo = currentUser && m.id === currentUser.uid;
+      const doneIds = Array.isArray(m.doneIds) ? m.doneIds : [];
+      const doneActual = totalActual
+        ? TEMARIO_DATA.filter(t => doneIds.includes(t.id)).length
+        : (m.doneCount || 0);
+      const pctActual = totalActual ? Math.round((doneActual / totalActual) * 100) : (m.pct || 0);
+
+      const nombre = m.nombre || (esProfe ? "Profesor Shalom" : (m.email ? m.email.split("@")[0] : "Alumno"));
+      const photo = safePhotoData(m.photoData);
+      const avatarHtml = photo
+        ? `<img class="perfil-card-avatar" src="${escapeHtml(photo)}" alt="${escapeHtml(nombre)}" loading="lazy" />`
+        : `<div class="perfil-card-avatar-fallback">${escapeHtml(getInitials(nombre))}</div>`;
+
+      const rolTexto = esProfe
+        ? "Profesor · Estudio Shalom"
+        : `${m.instrumentoPrincipal || "Música"} · ${m.nivel || "Principiante"}`;
+      const bioTexto = m.metaSemanal
+        ? `Meta: ${m.metaSemanal}`
+        : (esProfe ? "Guía de teoría, armonía y práctica instrumental." : "En camino a dominar su instrumento.");
+
+      const skills = Array.isArray(m.habilidadesProfe) ? m.habilidadesProfe : [];
+      const baseTags = esProfe
+        ? ["Piano", "Guitarra", "Bajo"]
+        : [m.instrumentoPrincipal || "Piano", m.nivel || "Principiante"];
+
+      const tagsHtml = [
+        ...baseTags.map(t => `<span class="perfil-tag">${escapeHtml(t)}</span>`),
+        ...skills.map(s => `<span class="perfil-tag skill-profe">★ ${escapeHtml(s)}</span>`)
+      ].join("");
+
+      const notaHtml = m.notaProfesor
+        ? `<div class="perfil-card-nota-profe"><strong>Nota del profesor:</strong> ${escapeHtml(m.notaProfesor)}</div>`
+        : "";
+
+      const editarBtn = esYo
+        ? `<button class="btn btn-dark" type="button" data-editar-yo>Editar perfil</button>`
+        : "";
+      const profeBtn = isProf && !esProfe
+        ? `<button class="btn btn-teal" type="button" data-habilidades-id="${escapeHtml(m.id)}">Habilidades</button>`
+        : "";
+
+      return `
+        <article class="perfil-card-pro ${esYo ? "es-yo" : ""}">
+          <div class="perfil-card-banner ${esProfe ? "es-profe" : ""}">
+            <span class="perfil-card-pill">${esYo ? "Tú" : (esProfe ? "Profesor" : "Compañero")}</span>
+            <span class="perfil-card-pill">${esProfe ? "Guía" : `${pctActual}%`}</span>
+          </div>
+          <div class="perfil-card-avatar-wrap">${avatarHtml}</div>
+          <div class="perfil-card-body">
+            <h3 class="perfil-card-nombre">${escapeHtml(nombre)}</h3>
+            <div class="perfil-card-rol">${escapeHtml(rolTexto)}</div>
+            ${m.email ? `<div class="perfil-card-correo">${escapeHtml(m.email)}</div>` : ""}
+            <p class="perfil-card-bio">${escapeHtml(bioTexto)}</p>
+            <div class="perfil-card-tags">${tagsHtml}</div>
+            ${notaHtml}
+            <div class="perfil-card-actions">${editarBtn}${profeBtn}</div>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  comunidadList.querySelector("[data-editar-yo]")?.addEventListener("click", () => {
+    perfilForm?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  comunidadList.querySelectorAll("[data-habilidades-id]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-habilidades-id");
+      const miembro = ALUMNOS_PROGRESO.find(x => x.id === id);
+      if (miembro) abrirModalProfesor(miembro);
+    });
+  });
 }
 
 function renderProfProgress() {
@@ -405,6 +1023,7 @@ function renderTemario() {
     list.innerHTML = '<div class="hero-card" style="color:var(--muted)">Aún no hay temas publicados en este módulo.</div>';
     updateProgress();
     renderProfProgress();
+    renderComunidadPerfiles();
     return;
   }
 
@@ -484,6 +1103,7 @@ function renderTemario() {
 
   updateProgress();
   renderProfProgress();
+  renderComunidadPerfiles();
 }
 
 // ESCUCHA EN TIEMPO REAL DE FIRESTORE (todos los dispositivos)
@@ -511,14 +1131,19 @@ function clearListeners() {
     unsubAlumnoDoc();
     unsubAlumnoDoc = null;
   }
+  clearChatListener();
 }
 
 // ESTADO DE LOGIN (PROFESOR O ALUMNO)
 onAuthStateChanged(auth, async user => {
   clearListeners();
+  activeChatAlumnoUid = null;
+  cerrarModalProfesor();
   currentUser = user;
   isProf = Boolean(user && user.uid === PROF_UID);
   const isAlumno = Boolean(user && !isProf);
+
+  syncPerfilConfigVisibility();
 
   cropSourceImg = null;
   cropSettings = { x: 50, y: 25, zoom: 100 };
@@ -529,7 +1154,9 @@ onAuthStateChanged(auth, async user => {
     instrumentoPrincipal: "Piano",
     nivel: "Principiante",
     metaSemanal: "",
-    photoData: ""
+    photoData: "",
+    habilidadesProfe: [],
+    notaProfesor: ""
   };
   if (perfilStatus) perfilStatus.textContent = "";
 
@@ -554,60 +1181,61 @@ onAuthStateChanged(auth, async user => {
         : "Alumno: invitado (progreso local)";
   }
 
-  if (isProf) {
-    const profRef = doc(db, "progreso_alumnos", user.uid);
-    const profSnap = await getDoc(profRef);
-    if (profSnap.exists()) {
-      const d = profSnap.data();
+  if (currentUser) {
+    const myRef = doc(db, "progreso_alumnos", user.uid);
+    const mySnap = await getDoc(myRef);
+    if (mySnap.exists()) {
+      const d = mySnap.data();
+      if (!isProf) {
+        TEMARIO_DONE = Array.isArray(d.doneIds) ? d.doneIds : [];
+      }
       currentProfile = {
         nombre: d.nombre || "",
         instrumentoPrincipal: d.instrumentoPrincipal || "Piano",
         nivel: d.nivel || "Principiante",
         metaSemanal: d.metaSemanal || "",
-        photoData: safePhotoData(d.photoData || "")
+        photoData: safePhotoData(d.photoData || ""),
+        habilidadesProfe: Array.isArray(d.habilidadesProfe) ? d.habilidadesProfe : [],
+        notaProfesor: d.notaProfesor || ""
       };
+    } else if (!isProf) {
+      await syncProgressToCloud();
+    }
+
+    if (!isProf) {
+      unsubAlumnoDoc = onSnapshot(myRef, d => {
+        if (d.exists()) {
+          const data = d.data();
+          TEMARIO_DONE = Array.isArray(data.doneIds) ? data.doneIds : [];
+          currentProfile = {
+            nombre: data.nombre || "",
+            instrumentoPrincipal: data.instrumentoPrincipal || "Piano",
+            nivel: data.nivel || "Principiante",
+            metaSemanal: data.metaSemanal || "",
+            photoData: safePhotoData(data.photoData || ""),
+            habilidadesProfe: Array.isArray(data.habilidadesProfe) ? data.habilidadesProfe : [],
+            notaProfesor: data.notaProfesor || ""
+          };
+          renderTemario();
+        }
+      });
     }
 
     unsubProgreso = onSnapshot(progresoCol, snap => {
       ALUMNOS_PROGRESO = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderProfProgress();
-    });
-  } else if (isAlumno) {
-    const ref = doc(db, "progreso_alumnos", user.uid);
-    const snap = await getDoc(ref);
-    if (snap.exists()) {
-      const d = snap.data();
-      TEMARIO_DONE = Array.isArray(d.doneIds) ? d.doneIds : [];
-      currentProfile = {
-        nombre: d.nombre || "",
-        instrumentoPrincipal: d.instrumentoPrincipal || "Piano",
-        nivel: d.nivel || "Principiante",
-        metaSemanal: d.metaSemanal || "",
-        photoData: safePhotoData(d.photoData || "")
-      };
-    } else {
-      await syncProgressToCloud();
-    }
-    unsubAlumnoDoc = onSnapshot(ref, d => {
-      if (d.exists()) {
-        const data = d.data();
-        TEMARIO_DONE = Array.isArray(data.doneIds) ? data.doneIds : [];
-        currentProfile = {
-          nombre: data.nombre || "",
-          instrumentoPrincipal: data.instrumentoPrincipal || "Piano",
-          nivel: data.nivel || "Principiante",
-          metaSemanal: data.metaSemanal || "",
-          photoData: safePhotoData(data.photoData || "")
-        };
-        renderTemario();
-      }
+      renderComunidadPerfiles();
+      if (isProf) renderChatSelector();
     });
   } else {
     TEMARIO_DONE = JSON.parse(localStorage.getItem(KEY_DONE) || "[]");
+    renderComunidadPerfiles();
   }
 
   renderTemario();
   renderPerfilUI();
+  renderComunidadPerfiles();
+  syncChatVisibility();
 });
 
 // Eventos de foto de perfil (recorte en vivo + compresión en <canvas>)

@@ -319,7 +319,7 @@ button.btn:hover { transform: translateY(-1px); }
   .footer-brand, .footer-tags, .footer-meta { justify-content: center; align-items: center; text-align: center; }
 }
 
-/* BUZÓN FLOTANTE DE DUDAS */
+/* BUZÓN FLOTANTE DE DUDAS Y CHAT EN VIVO 1 A 1 */
 .dudas-fab {
   position: fixed; left: 1.15rem; bottom: 1.15rem; z-index: 40;
   display: inline-flex; align-items: center; gap: 0.5rem;
@@ -333,6 +333,18 @@ button.btn:hover { transform: translateY(-1px); }
 .dudas-fab:hover { transform: translateY(-2px); border-color: #2dd4bf; }
 .dudas-dot { width: 8px; height: 8px; border-radius: 50%; background: #2dd4bf; box-shadow: 0 0 10px #2dd4bf; }
 
+.chat-fab {
+  left: auto;
+  right: 1.15rem;
+  bottom: 1.15rem;
+  border-color: rgba(56, 189, 248, 0.5);
+  background: linear-gradient(135deg, #0f141a, #132838);
+}
+.chat-fab .dudas-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
 .dudas-panel {
   position: fixed; left: 1.15rem; bottom: 4.5rem; z-index: 45;
   width: min(350px, calc(100vw - 2.3rem));
@@ -341,6 +353,17 @@ button.btn:hover { transform: translateY(-1px); }
   overflow: hidden; display: none; animation: up 0.2s ease;
 }
 .dudas-panel.open { display: block; }
+
+.chat-panel {
+  left: auto;
+  right: 1.15rem;
+  bottom: 4.5rem;
+  width: min(380px, calc(100vw - 2.3rem));
+}
+.chat-panel.open {
+  display: flex;
+  flex-direction: column;
+}
 
 .dudas-head {
   background: linear-gradient(135deg, #0f141a, #1c242e);
@@ -358,6 +381,50 @@ button.btn:hover { transform: translateY(-1px); }
   font-family: inherit; font-size: 0.9rem; color: var(--ink);
 }
 .dudas-status { font-size: 0.84rem; font-weight: 600; min-height: 1.1rem; }
+
+#chatMessagesList {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(13, 148, 136, 0.45) transparent;
+}
+.chat-msg {
+  max-width: 82%;
+  padding: 0.55rem 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: #0f172a;
+}
+.chat-msg.mine {
+  align-self: flex-end;
+  background: #0f766e;
+  color: #ffffff;
+  border-color: #0f766e;
+}
+.chat-msg-meta {
+  font-size: 0.7rem;
+  opacity: 0.82;
+  margin-bottom: 0.15rem;
+  font-weight: 700;
+}
+.chat-msg-text {
+  font-size: 0.88rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.38;
+}
+
+@media (max-width: 640px) {
+  .chat-fab {
+    right: 1.15rem;
+    bottom: 4.95rem;
+  }
+  .chat-panel {
+    left: 1.15rem;
+    right: 1.15rem;
+    bottom: 8.4rem;
+    width: auto;
+  }
+}
 
 /* TEMARIO + EDITOR (FIREBASE) */
 .temario-progress { margin-bottom: 1.25rem; }
@@ -421,6 +488,20 @@ button.btn:hover { transform: translateY(-1px); }
 }
 
 /* PERFIL Y AVATAR */
+.perfil-gear-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.perfil-gear-btn.active {
+  background: var(--dark);
+  color: #fff;
+}
+.perfil-config-panel {
+  border-color: rgba(13, 148, 136, 0.35);
+  box-shadow: 0 14px 30px rgba(15, 20, 26, 0.08);
+}
+
 .perfil-avatar-row {
   display: flex;
   align-items: center;
@@ -486,4 +567,263 @@ button.btn:hover { transform: translateY(-1px); }
   width: 100%;
   accent-color: var(--emerald);
   cursor: pointer;
+}
+
+/* COMUNIDAD SHALOM — TARJETA ESTILO PERFIL */
+#comunidadPerfilBox {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  overflow: visible;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.comunidad-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+.perfil-card-pro {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 14px 32px rgba(15, 20, 26, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  min-width: 0;
+}
+
+.perfil-card-pro:hover {
+  transform: translateY(-4px);
+  border-color: rgba(13, 148, 136, 0.5);
+  box-shadow: 0 20px 40px rgba(15, 20, 26, 0.12);
+}
+
+.perfil-card-pro.es-yo {
+  border-color: var(--emerald);
+  box-shadow: 0 14px 32px rgba(13, 148, 136, 0.14);
+}
+
+.perfil-card-banner {
+  height: 92px;
+  background: linear-gradient(135deg, var(--dark) 0%, #134e4a 58%, var(--emerald) 100%);
+  padding: 0.7rem 0.85rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-shrink: 0;
+}
+
+.perfil-card-banner.es-profe {
+  background: linear-gradient(135deg, var(--dark) 0%, #1e1b4b 55%, var(--indigo) 100%);
+}
+
+.perfil-card-pill {
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.24rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(15, 20, 26, 0.65);
+  color: #5eead4;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  line-height: 1.2;
+}
+
+.perfil-card-banner.es-profe .perfil-card-pill:last-child {
+  color: #c7d2fe;
+  border-color: rgba(165, 180, 252, 0.45);
+}
+
+.perfil-card-avatar-wrap {
+  width: 96px;
+  height: 96px;
+  margin: -48px auto 0.65rem;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 10px 24px rgba(15, 20, 26, 0.16);
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+.perfil-card-avatar,
+.perfil-card-avatar-fallback {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  object-fit: cover;
+  border: 2px solid var(--emerald);
+}
+
+.perfil-card-avatar-fallback {
+  font-weight: 800;
+  font-size: 1.65rem;
+  color: var(--dark);
+  background: linear-gradient(135deg, #2dd4bf, #38bdf8);
+}
+
+.perfil-card-body {
+  padding: 0 1.25rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.45rem;
+  flex: 1;
+}
+
+.perfil-card-nombre {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.perfil-card-rol {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--emerald);
+}
+
+.perfil-card-correo {
+  font-size: 0.78rem;
+  color: var(--muted);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.perfil-card-bio {
+  margin: 0.2rem 0 0.1rem;
+  font-size: 0.86rem;
+  color: #475569;
+  line-height: 1.45;
+  max-width: 30ch;
+  overflow-wrap: anywhere;
+}
+
+.perfil-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  margin-top: 0.25rem;
+}
+
+.perfil-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.26rem 0.68rem;
+  border-radius: 999px;
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid rgba(13, 148, 136, 0.25);
+}
+
+.perfil-tag.skill-profe {
+  background: var(--dark);
+  color: #5eead4;
+  border-color: rgba(94, 234, 212, 0.35);
+}
+
+.perfil-card-nota-profe {
+  width: 100%;
+  margin-top: 0.4rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--emerald);
+  font-size: 0.8rem;
+  color: #334155;
+  text-align: left;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.perfil-card-actions {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.perfil-card-actions .btn {
+  width: 100%;
+}
+
+/* Modal de habilidades del profesor (tema Shalom) */
+.prof-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 20, 26, 0.62);
+  backdrop-filter: blur(2px);
+  z-index: 60;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.prof-modal-backdrop.open {
+  display: flex;
+}
+.prof-modal {
+  width: min(520px, 100%);
+  background: var(--surface);
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(15, 20, 26, 0.32);
+  overflow: hidden;
+  display: grid;
+  animation: up 0.18s ease;
+}
+.prof-modal-head {
+  background: linear-gradient(135deg, var(--dark), var(--dark-2));
+  color: #fff;
+  padding: 1rem 1.2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+.prof-modal-body {
+  padding: 1.15rem 1.2rem;
+  display: grid;
+  gap: 0.85rem;
+  background: var(--bg);
+}
+.skills-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.skill-chip-btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.35rem 0.72rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+.skill-chip-btn:hover {
+  border-color: var(--emerald);
+}
+.skill-chip-btn.active {
+  background: var(--emerald);
+  border-color: var(--emerald);
+  color: #fff;
 }
