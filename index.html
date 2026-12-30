@@ -3,6 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="./imagenes y recursos/logodeappweb.jpg">
   <title>Clases de Musica Shalom</title>
   <link rel="stylesheet" href="style.css" />
   <script src="codigo.js" defer></script>
@@ -691,5 +694,12 @@
   </div>
 
   <script type="module" src="./firebase-temario.js"></script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
 </body>
 </html>

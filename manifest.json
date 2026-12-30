@@ -1,0 +1,21 @@
+{
+  "name": "Clases de musica Shalom",
+  "short_name": "CMS",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./imagenes y recursos/logodeappweb.jpg",
+      "sizes": "192x192",
+      "type": "image/jpg"
+    },
+    {
+      "src": "./imagenes y recursos/logodeappweb.jpg",
+      "sizes": "512x512",
+      "type": "image/jpg"
+    }
+  ]
+}
