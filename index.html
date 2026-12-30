@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#0f172a">
-<link rel="apple-touch-icon" href="./imagenes y recursos/logodeappweb.jpg">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="./imagenes y recursos/logodeappweb.jpg">
   <title>Clases de Musica Shalom</title>
   <link rel="stylesheet" href="style.css" />
   <script src="codigo.js" defer></script>
@@ -199,7 +199,6 @@
         </div>
       </div>
 
-      <!-- Editor de preguntas del quiz (solo visible para el profesor) -->
       <div class="hero-card quiz-editor-box" id="quizProfEditor" style="display:none">
         <div class="quiz-editor-head">
           <div>
@@ -270,7 +269,6 @@
       </div>
     </section>
 
-    <!--temario-->
     <section id="temario" class="section">
       <div class="head">
         <div>
@@ -289,7 +287,6 @@
         </div>
       </div>
 
-      <!-- Aviso cuando NO han iniciado sesión -->
       <div class="hero-card" id="temarioLockedMsg" style="flex-direction:column;align-items:flex-start;gap:.75rem;margin-bottom:1rem">
         <strong style="font-size:1.05rem">Temario bloqueado</strong>
         <p style="margin:0;color:var(--muted);font-size:.92rem">
@@ -298,9 +295,7 @@
         <button class="btn btn-teal" type="button" data-jump="perfil">Ir a Perfil para entrar</button>
       </div>
 
-      <!-- Contenido desbloqueado solo con sesión activa -->
       <div id="temarioUnlockedContent" style="display:none">
-        <!-- Panel de progreso visible solo para el profesor -->
         <div class="hero-card" id="profProgressPanel" style="display:none;flex-direction:column;align-items:stretch;margin-bottom:1rem">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap">
             <strong>Progreso de alumnos</strong>
@@ -342,7 +337,6 @@
       </div>
     </section>
 
-    <!--perfil-->
     <section id="perfil" class="section">
       <div class="head">
         <div>
@@ -368,7 +362,6 @@
         </div>
       </div>
 
-      <!-- LOGIN MOVIDO A PERFIL (visible solo cuando no hay sesión) -->
       <div id="perfilGuestMsg" style="display:grid;gap:1rem">
         <div class="hero-card" style="flex-direction:column;align-items:stretch;gap:.75rem">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem">
@@ -400,7 +393,6 @@
         </div>
       </div>
 
-      <!-- Panel de configuración dentro de Perfil (EDITAR PERFIL + FOTO + SESIÓN + ELIMINAR) -->
       <div class="hero-card perfil-config-panel" id="perfilConfigPanel" style="display:none;flex-direction:column;align-items:stretch;gap:1.15rem;margin-bottom:1.15rem">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
           <div>
@@ -525,7 +517,6 @@
         </div>
       </div>
 
-      <!-- Vista principal: MI TARJETA DE PERFIL destacada estilo comunidad -->
       <div id="perfilContent" style="display:none">
         <div id="miPerfilHeroCard"></div>
       </div>
@@ -573,6 +564,33 @@
       </div>
     </div>
   </footer>
+
+  <!-- Navegación inferior exclusiva para móvil -->
+  <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegación móvil">
+    <button type="button" data-mobile-tab="inicio" class="active">Inicio</button>
+    <button type="button" data-mobile-tab="piano">Piano</button>
+    <button type="button" data-mobile-tab="temario">Temario</button>
+    <button type="button" data-mobile-tab="perfil">Perfil</button>
+    <button type="button" id="mobileMoreBtn" aria-expanded="false">Más</button>
+  </nav>
+
+  <!-- Hoja inferior con el resto de secciones y chats en móvil -->
+  <div class="mobile-sheet-backdrop" id="mobileSheetBackdrop" hidden></div>
+  <aside class="mobile-sheet" id="mobileMoreSheet" aria-hidden="true">
+    <div class="mobile-sheet-head">
+      <strong>Más secciones</strong>
+      <button type="button" class="dudas-close" id="mobileSheetClose" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="mobile-sheet-grid">
+      <button type="button" data-mobile-tab="guitarra">Guitarra (24)</button>
+      <button type="button" data-mobile-tab="bajo">Bajo</button>
+      <button type="button" data-mobile-tab="progresiones">Progresiones</button>
+      <button type="button" data-mobile-tab="afinador">Afinador</button>
+      <button type="button" data-mobile-tab="quiz">Quiz y Oído</button>
+      <button type="button" id="mobileOpenDudas">Buzón de dudas</button>
+      <button type="button" id="mobileOpenChat" style="display:none">Chat en vivo</button>
+    </div>
+  </aside>
 
   <!--chat en vivo 1 a 1 (solo en Temario con sesion iniciada)-->
   <button class="dudas-fab chat-fab" id="chatFab" type="button" aria-expanded="false" style="display:none">
@@ -695,11 +713,95 @@
 
   <script type="module" src="./firebase-temario.js"></script>
   <script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
-  }
-</script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    (function () {
+      const bottomNav = document.getElementById('mobileBottomNav');
+      const sheet = document.getElementById('mobileMoreSheet');
+      const backdrop = document.getElementById('mobileSheetBackdrop');
+      const moreBtn = document.getElementById('mobileMoreBtn');
+      const closeBtn = document.getElementById('mobileSheetClose');
+      const mobileChatBtn = document.getElementById('mobileOpenChat');
+      const mobileDudasBtn = document.getElementById('mobileOpenDudas');
+      const chatFab = document.getElementById('chatFab');
+      const dudasFab = document.getElementById('dudasFab');
+      const topNav = document.getElementById('nav');
+
+      function openSheet() {
+        if (!sheet || !backdrop) return;
+        backdrop.hidden = false;
+        sheet.classList.add('open');
+        sheet.setAttribute('aria-hidden', 'false');
+        moreBtn?.setAttribute('aria-expanded', 'true');
+      }
+
+      function closeSheet() {
+        if (!sheet || !backdrop) return;
+        sheet.classList.remove('open');
+        sheet.setAttribute('aria-hidden', 'true');
+        moreBtn?.setAttribute('aria-expanded', 'false');
+        backdrop.hidden = true;
+      }
+
+      function syncMobileActive() {
+        const activeTab = topNav?.querySelector('button.active')?.dataset.tab || 'inicio';
+        document.querySelectorAll('[data-mobile-tab]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.mobileTab === activeTab);
+        });
+        if (mobileChatBtn && chatFab) {
+          mobileChatBtn.style.display = chatFab.style.display === 'none' ? 'none' : '';
+        }
+      }
+
+      document.querySelectorAll('[data-mobile-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.mobileTab;
+          const target = topNav?.querySelector(`button[data-tab="${tab}"]`);
+          if (target) target.click();
+          closeSheet();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          setTimeout(syncMobileActive, 40);
+        });
+      });
+
+      moreBtn?.addEventListener('click', () => {
+        const isOpen = sheet?.classList.contains('open');
+        if (isOpen) closeSheet();
+        else openSheet();
+      });
+
+      closeBtn?.addEventListener('click', closeSheet);
+      backdrop?.addEventListener('click', closeSheet);
+
+      mobileDudasBtn?.addEventListener('click', () => {
+        closeSheet();
+        dudasFab?.click();
+      });
+
+      mobileChatBtn?.addEventListener('click', () => {
+        closeSheet();
+        chatFab?.click();
+      });
+
+      if (topNav) {
+        new MutationObserver(syncMobileActive).observe(topNav, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['class']
+        });
+      }
+      if (chatFab) {
+        new MutationObserver(syncMobileActive).observe(chatFab, {
+          attributes: true,
+          attributeFilter: ['style']
+        });
+      }
+      syncMobileActive();
+    })();
+  </script>
 </body>
 </html>

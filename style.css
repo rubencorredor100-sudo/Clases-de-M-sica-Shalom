@@ -910,3 +910,151 @@ button.btn:hover { transform: translateY(-1px); }
   font-size: 0.84rem;
   color: var(--muted);
 }
+
+
+
+
+
+
+.mobile-bottom-nav,
+.mobile-sheet,
+.mobile-sheet-backdrop {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 84px;
+    overflow-x: hidden;
+  }
+
+  /* Barra superior limpia: ocultamos el menú horizontal largo en móvil */
+  .topbar .nav {
+    display: none;
+  }
+
+  .topbar {
+    padding: .75rem 1rem;
+  }
+
+  .brand h1 {
+    font-size: 1rem;
+  }
+
+  /* Cabeceras de sección y filtros apilados */
+  .head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: .65rem;
+  }
+
+  .toolbar {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .toolbar > * {
+    flex: 1 1 140px;
+  }
+
+  /* Cuadrículas en una sola columna */
+  .grid,
+  .showcase-grid,
+  .inst-strip,
+  .two,
+  .quiz-edit-grid,
+  .quiz-opts-grid,
+  .tema-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Ocultamos los botones flotantes originales en móvil (van dentro de "Más") */
+  .dudas-fab,
+  .chat-fab {
+    display: none !important;
+  }
+
+  /* Barra inferior fija para el pulgar */
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    background: #0f172a;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .mobile-bottom-nav button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+    font-size: .74rem;
+    font-weight: 600;
+    padding: .55rem .25rem;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .mobile-bottom-nav button.active {
+    background: rgba(45, 212, 191, 0.16);
+    color: #2dd4bf;
+  }
+
+  .mobile-sheet-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    background: rgba(2, 6, 23, 0.55);
+  }
+
+  .mobile-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: .85rem;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    background: #0f172a;
+    color: #f8fafc;
+    border-radius: 18px 18px 0 0;
+    padding: 1rem 1rem calc(1.2rem + env(safe-area-inset-bottom));
+    transform: translateY(105%);
+    transition: transform .22s ease;
+  }
+
+  .mobile-sheet.open {
+    transform: translateY(0);
+  }
+
+  .mobile-sheet-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .mobile-sheet-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: .55rem;
+  }
+
+  .mobile-sheet-grid button {
+    padding: .75rem .8rem;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: #f8fafc;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+  }
+}
