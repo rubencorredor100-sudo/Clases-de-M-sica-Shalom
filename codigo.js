@@ -36,15 +36,51 @@ function syncKPIs() {
 }
 syncKPIs();
 
-// NAV + SALTOS RÁPIDOS (incluye 'perfil')
+// Fuente única de disponibilidad del chat para nav, sección y barra móvil
+window.shalomSetChatAvailable = function (available) {
+  const ok = Boolean(available);
+  window.shalomChatAvailable = ok;
+  const navBtn = nav?.querySelector('button[data-tab="chat"]');
+  if (navBtn) {
+    navBtn.disabled = !ok;
+    navBtn.classList.toggle('disabled', !ok);
+    navBtn.setAttribute('aria-disabled', String(!ok));
+  }
+  window.dispatchEvent(new CustomEvent('chat:availability', { detail: { available: ok } }));
+};
+
+// NAV + SALTOS RÁPIDOS (incluye 'chat' y 'perfil' + sincroniza navegación móvil)
 function goTab(tab) {
   const b = nav.querySelector(`button[data-tab="${tab}"]`);
   const sec = document.getElementById(tab);
   if (!b || !sec) return;
-  nav.querySelectorAll('button').forEach(x => x.classList.remove('active'));
-  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-  b.classList.add('active');
-  sec.classList.add('active');
+  if (tab === 'chat' && !window.shalomChatAvailable) {
+    tab = 'perfil';
+    const perfilBtn = nav.querySelector('button[data-tab="perfil"]');
+    const perfilSec = document.getElementById('perfil');
+    if (!perfilBtn || !perfilSec) return;
+    nav.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    perfilBtn.classList.add('active');
+    perfilSec.classList.add('active');
+    tab = 'perfil';
+  } else {
+    nav.querySelectorAll('button').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    b.classList.add('active');
+    sec.classList.add('active');
+  }
+
+  const bottomNav = document.getElementById('mobileBottomNav');
+  if (bottomNav) {
+    bottomNav.querySelectorAll('button[data-mobile-tab]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mobileTab === tab);
+    });
+  }
+
+  if (typeof window.shalomLiveChat?.onTabChange === 'function') {
+    window.shalomLiveChat.onTabChange(tab);
+  }
   if (typeof window.syncChatVisibility === 'function') {
     window.syncChatVisibility();
   }
@@ -397,12 +433,13 @@ const dudasSend = document.getElementById('dudasSend');
 const dudasStatus = document.getElementById('dudasStatus');
 
 function setDudasOpen(open) {
+  if (!dudasPanel || !dudasFab) return;
   dudasPanel.classList.toggle('open', open);
   dudasFab.setAttribute('aria-expanded', String(open));
   dudasPanel.setAttribute('aria-hidden', String(!open));
 }
 
-dudasFab?.addEventListener('click', () => setDudasOpen(!dudasPanel.classList.contains('open')));
+dudasFab?.addEventListener('click', () => setDudasOpen(!dudasPanel?.classList.contains('open')));
 dudasClose?.addEventListener('click', () => setDudasOpen(false));
 
 // Evita que el piano dispare notas al escribir en el buzón
@@ -411,15 +448,21 @@ dudasPanel?.addEventListener('keydown', e => e.stopPropagation());
 dudasForm?.addEventListener('submit', async e => {
   e.preventDefault();
   if (FORMSPREE_ENDPOINT.includes('TU_CODIGO_FORMSPREE')) {
-    dudasStatus.style.color = '#b45309';
-    dudasStatus.textContent = 'Configura tu ID de Formspree en app.js primero.';
+    if (dudasStatus) {
+      dudasStatus.style.color = '#b45309';
+      dudasStatus.textContent = 'Configura tu ID de Formspree en codigo.js primero.';
+    }
     return;
   }
 
-  dudasSend.disabled = true;
-  dudasSend.textContent = 'Enviando...';
-  dudasStatus.style.color = '#475569';
-  dudasStatus.textContent = '';
+  if (dudasSend) {
+    dudasSend.disabled = true;
+    dudasSend.textContent = 'Enviando...';
+  }
+  if (dudasStatus) {
+    dudasStatus.style.color = '#475569';
+    dudasStatus.textContent = '';
+  }
 
   try {
     const data = new FormData(dudasForm);
@@ -434,13 +477,19 @@ dudasForm?.addEventListener('submit', async e => {
     if (!res.ok) throw new Error('Error de envío');
 
     dudasForm.reset();
-    dudasStatus.style.color = '#0d9488';
-    dudasStatus.textContent = '¡Duda enviada! le llegará al correo a tu profesor.';
+    if (dudasStatus) {
+      dudasStatus.style.color = '#0d9488';
+      dudasStatus.textContent = '¡Duda enviada! Le llegará al correo a tu profesor.';
+    }
   } catch {
-    dudasStatus.style.color = '#dc2626';
-    dudasStatus.textContent = 'No se pudo enviar. Revisa tu enlace de Formspree.';
+    if (dudasStatus) {
+      dudasStatus.style.color = '#dc2626';
+      dudasStatus.textContent = 'No se pudo enviar. Revisa tu enlace de Formspree.';
+    }
   } finally {
-    dudasSend.disabled = false;
-    dudasSend.textContent = 'Enviar duda';
+    if (dudasSend) {
+      dudasSend.disabled = false;
+      dudasSend.textContent = 'Enviar duda';
+    }
   }
 });

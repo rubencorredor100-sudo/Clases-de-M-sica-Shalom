@@ -26,6 +26,7 @@
       <button data-tab="afinador">Afinador</button>
       <button data-tab="quiz">Quiz y Oído</button>
       <button data-tab="temario">Temario</button>
+      <button data-tab="chat">Chat</button>
       <button data-tab="perfil">Perfil</button>
     </nav>
   </header>
@@ -337,6 +338,25 @@
       </div>
     </section>
 
+    <section id="chat" class="section" aria-label="Chat en vivo">
+      <div class="head">
+        <div>
+          <h2>Chat en vivo</h2>
+          <p>Conversación privada 1 a 1 entre alumno y profesor.</p>
+        </div>
+      </div>
+      <div class="hero-card" style="flex-direction:column;align-items:flex-start;gap:.75rem">
+        <strong style="font-size:1rem">Sección dedicada de chat</strong>
+        <p style="margin:0;color:var(--muted);font-size:.92rem">
+          Abre el chat o inicia sesión en <strong>Perfil</strong> para conversar en tiempo real.
+        </p>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+          <button class="btn btn-teal" type="button" id="chatSectionOpenBtn">Abrir panel de chat</button>
+          <button class="btn btn-ghost" type="button" data-jump="perfil">Ir a Perfil</button>
+        </div>
+      </div>
+    </section>
+
     <section id="perfil" class="section">
       <div class="head">
         <div>
@@ -355,7 +375,7 @@
           >
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="3"></circle>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0-.33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l-.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
             </svg>
             <span>Configuración</span>
           </button>
@@ -565,13 +585,49 @@
     </div>
   </footer>
 
-  <!-- Navegación inferior exclusiva para móvil -->
+  <!-- Navegación inferior con iconos SVG exclusiva para móvil (incluye Chat) -->
   <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navegación móvil">
-    <button type="button" data-mobile-tab="inicio" class="active">Inicio</button>
-    <button type="button" data-mobile-tab="piano">Piano</button>
-    <button type="button" data-mobile-tab="temario">Temario</button>
-    <button type="button" data-mobile-tab="perfil">Perfil</button>
-    <button type="button" id="mobileMoreBtn" aria-expanded="false">Más</button>
+    <button type="button" data-mobile-tab="inicio" class="active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/>
+      </svg>
+      <span>Inicio</span>
+    </button>
+    <button type="button" data-mobile-tab="piano">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2"/>
+        <path d="M8 5v7M12 5v7M16 5v7"/>
+      </svg>
+      <span>Piano</span>
+    </button>
+    <button type="button" data-mobile-tab="temario">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/>
+      </svg>
+      <span>Temario</span>
+    </button>
+    <button type="button" id="mobileNavChatBtn" data-mobile-tab="chat" aria-label="Chat en vivo" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+      </svg>
+      <span>Chat</span>
+    </button>
+    <button type="button" data-mobile-tab="perfil">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="8" r="4"/>
+        <path d="M4 20a8 8 0 0 1 16 0"/>
+      </svg>
+      <span>Perfil</span>
+    </button>
+    <button type="button" id="mobileMoreBtn" aria-expanded="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="5" cy="12" r="1.5" fill="currentColor"/>
+        <circle cx="12" cy="12" r="1.5" fill="currentColor"/>
+        <circle cx="19" cy="12" r="1.5" fill="currentColor"/>
+      </svg>
+      <span>Más</span>
+    </button>
   </nav>
 
   <!-- Hoja inferior con el resto de secciones y chats en móvil -->
@@ -592,7 +648,7 @@
     </div>
   </aside>
 
-  <!--chat en vivo 1 a 1 (solo en Temario con sesion iniciada)-->
+  <!-- Chat en vivo 1 a 1 -->
   <button class="dudas-fab chat-fab" id="chatFab" type="button" aria-expanded="false" style="display:none">
     <span class="dudas-dot"></span> Chat en vivo
   </button>
@@ -613,14 +669,19 @@
       </div>
     </div>
 
-    <div style="padding:.65rem .9rem 0;display:flex;flex-direction:column;gap:.55rem;flex:1;min-height:0">
+    <div class="chat-body">
       <select id="chatAlumnoSelect" style="display:none;width:100%"></select>
 
-      <div id="chatMessagesList" style="display:flex;flex-direction:column;gap:.5rem;max-height:290px;overflow-y:auto;padding:.7rem;border:1px solid var(--border);border-radius:12px;background:#f8fafc"></div>
+      <div id="chatMessagesList" class="chat-messages-list"></div>
 
-      <form id="chatSendForm" class="dudas-form" style="padding:0 0 .85rem">
-        <div style="display:flex;gap:.45rem">
-          <input id="chatMessageInput" type="text" maxlength="1000" placeholder="Escribe un mensaje..." autocomplete="off" style="flex:1" />
+      <div id="chatTypingBanner" class="chat-typing-banner" aria-live="polite">
+        <span class="typing-dots"><span></span><span></span><span></span></span>
+        <span id="chatTypingText">Escribiendo...</span>
+      </div>
+
+      <form id="chatSendForm" class="dudas-form chat-form">
+        <div class="chat-input-row">
+          <input id="chatMessageInput" type="text" maxlength="1000" placeholder="Escribe un mensaje..." autocomplete="off" />
           <button id="chatSendBtn" class="btn btn-teal" type="submit">Enviar</button>
         </div>
         <div class="dudas-status" id="chatStatus" role="status"></div>
@@ -628,7 +689,7 @@
     </div>
   </aside>
 
-  <!--chat para dudas-->
+  <!-- Chat para dudas -->
   <button class="dudas-fab" id="dudasFab" type="button" aria-expanded="false">
     <span class="dudas-dot"></span> Buzón de dudas
   </button>
@@ -720,16 +781,109 @@
     }
 
     (function () {
-      const bottomNav = document.getElementById('mobileBottomNav');
       const sheet = document.getElementById('mobileMoreSheet');
       const backdrop = document.getElementById('mobileSheetBackdrop');
       const moreBtn = document.getElementById('mobileMoreBtn');
       const closeBtn = document.getElementById('mobileSheetClose');
       const mobileChatBtn = document.getElementById('mobileOpenChat');
+      const mobileNavChatBtn = document.getElementById('mobileNavChatBtn');
       const mobileDudasBtn = document.getElementById('mobileOpenDudas');
+      const chatSectionOpenBtn = document.getElementById('chatSectionOpenBtn');
+      const chatCloseBtn = document.getElementById('chatClose');
       const chatFab = document.getElementById('chatFab');
+      const chatPanel = document.getElementById('chatPanel');
+      const chatMessageInput = document.getElementById('chatMessageInput');
+      const chatMessagesList = document.getElementById('chatMessagesList');
+      const typingBanner = document.getElementById('chatTypingBanner');
+      const typingText = document.getElementById('chatTypingText');
       const dudasFab = document.getElementById('dudasFab');
       const topNav = document.getElementById('nav');
+      const topChatBtn = topNav?.querySelector('button[data-tab="chat"]');
+
+      let chatAvailable = Boolean(window.shalomChatAvailable);
+      let unreadCount = 0;
+
+      function isChatOpenNow() {
+        return Boolean(chatPanel && chatPanel.classList.contains('open'));
+      }
+
+      function renderUnreadBadges() {
+        const targets = [topChatBtn, mobileNavChatBtn, mobileChatBtn, chatFab].filter(Boolean);
+        targets.forEach((el) => {
+          let badge = el.querySelector('.chat-unread-badge');
+          if (unreadCount > 0 && !isChatOpenNow()) {
+            if (!badge) {
+              badge = document.createElement('span');
+              badge.className = 'chat-unread-badge';
+              el.appendChild(badge);
+            }
+            badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+          } else if (badge) {
+            badge.remove();
+          }
+        });
+      }
+
+      function renderEmptyChatIfNeeded() {
+        if (!chatMessagesList) return;
+        const hasMessages = Boolean(chatMessagesList.querySelector('.chat-msg'));
+        const existingEmpty = chatMessagesList.querySelector('.chat-empty-state');
+        if (!hasMessages && !existingEmpty) {
+          const empty = document.createElement('div');
+          empty.className = 'chat-empty-state';
+          empty.innerHTML = `
+            <div class="chat-empty-icon">♪</div>
+            <strong>Aún no hay mensajes</strong>
+            <p>Escribe tu primera duda sobre acordes, ritmo o técnica para iniciar la clase.</p>
+          `;
+          chatMessagesList.appendChild(empty);
+        } else if (hasMessages && existingEmpty) {
+          existingEmpty.remove();
+        }
+      }
+
+      function setTypingIndicator(isTyping, label = 'Escribiendo...') {
+        if (!typingBanner) return;
+        if (typingText) typingText.textContent = label;
+        typingBanner.classList.toggle('active', Boolean(isTyping));
+      }
+
+      function setUnreadCount(count) {
+        unreadCount = Math.max(0, Number(count) || 0);
+        renderUnreadBadges();
+      }
+
+      function incrementUnread(delta = 1) {
+        if (isChatOpenNow() && document.visibilityState === 'visible') return;
+        unreadCount = Math.max(0, unreadCount + (Number(delta) || 1));
+        renderUnreadBadges();
+      }
+
+      function scrollChatToBottom() {
+        if (!chatMessagesList) return;
+        requestAnimationFrame(() => {
+          chatMessagesList.scrollTop = chatMessagesList.scrollHeight;
+        });
+      }
+
+      function syncChatViewport() {
+        const isFs = document.body.classList.contains('chat-fullscreen-active');
+        if (!isFs) {
+          document.documentElement.style.removeProperty('--chat-vh');
+          document.documentElement.style.removeProperty('--chat-offset-top');
+          return;
+        }
+
+        const vv = window.visualViewport;
+        if (!vv) {
+          document.documentElement.style.setProperty('--chat-vh', '100dvh');
+          document.documentElement.style.setProperty('--chat-offset-top', '0px');
+          return;
+        }
+
+        document.documentElement.style.setProperty('--chat-vh', `${Math.round(vv.height)}px`);
+        document.documentElement.style.setProperty('--chat-offset-top', `${Math.round(vv.offsetTop)}px`);
+      }
 
       function openSheet() {
         if (!sheet || !backdrop) return;
@@ -747,25 +901,95 @@
         backdrop.hidden = true;
       }
 
+      function openChatPanel() {
+        unreadCount = 0;
+        renderUnreadBadges();
+        document.body.classList.add('chat-fullscreen-active');
+        chatPanel?.classList.add('is-fullscreen');
+        syncChatViewport();
+
+        if (typeof window.openChatSection === 'function') {
+          window.openChatSection();
+          setTimeout(scrollChatToBottom, 60);
+          return;
+        }
+        if (chatPanel) {
+          chatPanel.classList.add('open');
+          chatPanel.setAttribute('aria-hidden', 'false');
+          setTimeout(scrollChatToBottom, 60);
+          return;
+        }
+        chatFab?.click();
+      }
+
+      function closeChatPanel() {
+        document.body.classList.remove('chat-fullscreen-active');
+        chatPanel?.classList.remove('is-fullscreen', 'open');
+        chatPanel?.setAttribute('aria-hidden', 'true');
+        syncChatViewport();
+        renderUnreadBadges();
+      }
+
       function syncMobileActive() {
         const activeTab = topNav?.querySelector('button.active')?.dataset.tab || 'inicio';
         document.querySelectorAll('[data-mobile-tab]').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.mobileTab === activeTab);
         });
-        if (mobileChatBtn && chatFab) {
-          mobileChatBtn.style.display = chatFab.style.display === 'none' ? 'none' : '';
+
+        const fabVisible = Boolean(chatFab && chatFab.style.display !== 'none' && getComputedStyle(chatFab).display !== 'none');
+        const available = Boolean(chatAvailable || fabVisible);
+
+        if (mobileNavChatBtn) {
+          mobileNavChatBtn.disabled = !available;
+          mobileNavChatBtn.classList.toggle('chat-ready', available);
         }
+        if (mobileChatBtn) {
+          mobileChatBtn.style.display = available ? '' : 'none';
+        }
+        renderUnreadBadges();
       }
+
+      window.visualViewport?.addEventListener('resize', () => {
+        syncChatViewport();
+        scrollChatToBottom();
+      });
+      window.visualViewport?.addEventListener('scroll', syncChatViewport);
+
+      chatMessageInput?.addEventListener('focus', () => {
+        syncChatViewport();
+        setTimeout(scrollChatToBottom, 80);
+        setTimeout(scrollChatToBottom, 260);
+      });
 
       document.querySelectorAll('[data-mobile-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
           const tab = btn.dataset.mobileTab;
+          if (tab === 'chat' && !chatAvailable) return;
+          if (tab !== 'chat') closeChatPanel();
           const target = topNav?.querySelector(`button[data-tab="${tab}"]`);
           if (target) target.click();
           closeSheet();
           window.scrollTo({ top: 0, behavior: 'smooth' });
+          if (tab === 'chat') openChatPanel();
           setTimeout(syncMobileActive, 40);
         });
+      });
+
+      topNav?.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('button[data-tab]') : null;
+        if (!btn) return;
+        const tab = btn.dataset.tab;
+        if (tab === 'chat') {
+          openChatPanel();
+        } else {
+          closeChatPanel();
+        }
+      });
+
+      chatCloseBtn?.addEventListener('click', () => {
+        closeChatPanel();
+        const inicioBtn = topNav?.querySelector('button[data-tab="inicio"]');
+        inicioBtn?.click();
       });
 
       moreBtn?.addEventListener('click', () => {
@@ -779,13 +1003,16 @@
 
       mobileDudasBtn?.addEventListener('click', () => {
         closeSheet();
+        closeChatPanel();
         dudasFab?.click();
       });
 
       mobileChatBtn?.addEventListener('click', () => {
         closeSheet();
-        chatFab?.click();
+        openChatPanel();
       });
+
+      chatSectionOpenBtn?.addEventListener('click', openChatPanel);
 
       if (topNav) {
         new MutationObserver(syncMobileActive).observe(topNav, {
@@ -800,6 +1027,39 @@
           attributeFilter: ['style']
         });
       }
+      if (chatMessagesList) {
+        new MutationObserver(() => {
+          renderEmptyChatIfNeeded();
+        }).observe(chatMessagesList, { childList: true });
+        renderEmptyChatIfNeeded();
+      }
+
+      window.shalomChatUI = {
+        setTyping: setTypingIndicator,
+        setUnread: setUnreadCount,
+        incrementUnread,
+        clearUnread: () => setUnreadCount(0),
+        refreshEmpty: renderEmptyChatIfNeeded
+      };
+
+      window.addEventListener('chat:typing', (e) => {
+        setTypingIndicator(Boolean(e?.detail?.typing), e?.detail?.label || 'Escribiendo...');
+      });
+
+      window.addEventListener('chat:unread', (e) => {
+        if (typeof e?.detail?.count === 'number') {
+          setUnreadCount(e.detail.count);
+        } else if (e?.detail?.increment) {
+          incrementUnread(e.detail.increment);
+        }
+      });
+
+      window.addEventListener('chat:availability', (e) => {
+        chatAvailable = Boolean(e?.detail?.available);
+        window.shalomChatAvailable = chatAvailable;
+        syncMobileActive();
+      });
+
       syncMobileActive();
     })();
   </script>

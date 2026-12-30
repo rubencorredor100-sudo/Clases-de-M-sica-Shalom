@@ -71,9 +71,13 @@ let unsubTemario = null;
 let unsubProgreso = null;
 let unsubAlumnoDoc = null;
 let unsubChat = null;
+let unsubChatMeta = null;
 let activeChatAlumnoUid = null;
 let chatPanelOpen = false;
 let presenceTimer = null;
+let typingDebounceTimer = null;
+let lastSentTypingState = false;
+let lastChatMsgCount = 0;
 
 // Estado del perfil del usuario actual
 let currentProfile = {
@@ -188,7 +192,7 @@ const deleteAccountConfirm = document.getElementById("deleteAccountConfirm");
 const deleteAccountBtn = document.getElementById("deleteAccountBtn");
 const deleteAccountStatus = document.getElementById("deleteAccountStatus");
 
-// Referencias UI - Chat flotante en vivo 1 a 1 (Alumno <-> Profesor)
+// Referencias UI - Chat flotante / sección dedicada 1 a 1 (Alumno <-> Profesor)
 const chatFab = document.getElementById("chatFab");
 const chatPanel = document.getElementById("chatPanel");
 const chatClose = document.getElementById("chatClose");
@@ -256,6 +260,68 @@ function getInitials(label = "") {
   return clean.slice(0, 2).toUpperCase();
 }
 
+// --- Helpers de UI del chat (typing, unread, empty) ---
+function emitChatTyping(typing, label = "Escribiendo...") {
+  if (window.shalomChatUI?.setTyping) {
+    window.shalomChatUI.setTyping(Boolean(typing), label);
+    return;
+  }
+  window.dispatchEvent(new CustomEvent("chat:typing", { detail: { typing: Boolean(typing), label } }));
+}
+
+function emitChatUnread(detail) {
+  if (typeof detail?.count === "number") {
+    window.shalomChatUI?.setUnread?.(detail.count);
+  } else if (detail?.increment) {
+    window.shalomChatUI?.incrementUnread?.(detail.increment);
+  } else if (detail?.clear) {
+    window.shalomChatUI?.clearUnread?.();
+  }
+  window.dispatchEvent(new CustomEvent("chat:unread", { detail }));
+}
+
+function getSeenStorageKey(alumnoUid) {
+  if (!currentUser || !alumnoUid) return null;
+  return `shalom_chat_seen_${currentUser.uid}_${alumnoUid}`;
+}
+
+function markThreadAsSeen(count) {
+  const key = getSeenStorageKey(activeChatAlumnoUid);
+  if (key) {
+    localStorage.setItem(key, String(Math.max(0, Number(count) || 0)));
+  }
+  emitChatUnread({ count: 0, clear: true });
+}
+
+async function setTypingFlagInCloud(isTyping) {
+  if (!currentUser || !activeChatAlumnoUid) return;
+  const flag = Boolean(isTyping);
+  if (flag === lastSentTypingState) return;
+  lastSentTypingState = flag;
+
+  const field = isProf ? "typingProfesor" : "typingAlumno";
+  const tsField = isProf ? "typingProfesorAt" : "typingAlumnoAt";
+  try {
+    await setDoc(
+      doc(db, "chats_directos", activeChatAlumnoUid),
+      {
+        [field]: flag,
+        [tsField]: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch {
+    // ignorar errores transitorios de escritura de typing
+  }
+}
+
+function scheduleTypingStop() {
+  if (typingDebounceTimer) clearTimeout(typingDebounceTimer);
+  typingDebounceTimer = setTimeout(() => {
+    setTypingFlagInCloud(false);
+  }, 1400);
+}
+
 // --- Presencia en línea ---
 function getPresenceInfo(docData) {
   if (!docData) return { online: false, label: "Desconectado" };
@@ -313,10 +379,16 @@ function stopPresenceHeartbeat() {
 document.addEventListener("visibilitychange", () => {
   if (!currentUser) return;
   touchPresence(document.visibilityState === "visible");
+  if (document.visibilityState === "visible" && chatPanelOpen) {
+    markThreadAsSeen(lastChatMsgCount);
+  }
 });
 
 window.addEventListener("beforeunload", () => {
-  if (currentUser) touchPresence(false);
+  if (currentUser) {
+    setTypingFlagInCloud(false);
+    touchPresence(false);
+  }
 });
 
 function setDeleteAccountStatus(msg, color = "var(--muted)") {
@@ -354,7 +426,7 @@ function syncPerfilConfigVisibility() {
   }
 }
 
-// --- Chat flotante en vivo 1 a 1 (Alumno <-> Profesor) ---
+// --- Chat (sección dedicada en nav + panel en Temario) ---
 function isTemarioTabActive() {
   const temarioSection = document.getElementById("temario");
   if (temarioSection?.classList.contains("active")) return true;
@@ -362,11 +434,35 @@ function isTemarioTabActive() {
   return Boolean(navBtn?.classList.contains("active"));
 }
 
+function isChatSectionActive() {
+  const chatSection = document.getElementById("chat");
+  if (chatSection?.classList.contains("active")) return true;
+  const navBtn = document.querySelector('#nav button[data-tab="chat"]');
+  return Boolean(navBtn?.classList.contains("active"));
+}
+
+function emitChatAvailability(available) {
+  const ok = Boolean(available);
+  if (typeof window.shalomSetChatAvailable === "function") {
+    window.shalomSetChatAvailable(ok);
+    return;
+  }
+  window.shalomChatAvailable = ok;
+  window.dispatchEvent(
+    new CustomEvent("chat:availability", { detail: { available: ok } })
+  );
+}
+
 function clearChatListener() {
   if (unsubChat) {
     unsubChat();
     unsubChat = null;
   }
+  if (unsubChatMeta) {
+    unsubChatMeta();
+    unsubChatMeta = null;
+  }
+  emitChatTyping(false);
 }
 
 function setChatStatus(msg, color = "var(--muted)") {
@@ -384,15 +480,52 @@ function updateChatPresenceUI() {
   chatPresenceText.textContent = info.label;
 }
 
+function subscribeChatMeta(alumnoUid) {
+  if (unsubChatMeta) {
+    unsubChatMeta();
+    unsubChatMeta = null;
+  }
+  if (!currentUser || !alumnoUid) {
+    emitChatTyping(false);
+    return;
+  }
+
+  const metaRef = doc(db, "chats_directos", alumnoUid);
+  unsubChatMeta = onSnapshot(metaRef, snap => {
+    if (!snap.exists()) {
+      emitChatTyping(false);
+      return;
+    }
+    const data = snap.data();
+    const otherTyping = isProf ? Boolean(data.typingAlumno) : Boolean(data.typingProfesor);
+    const ts = isProf ? data.typingAlumnoAt : data.typingProfesorAt;
+    const tsMs = ts && typeof ts.toMillis === "function" ? ts.toMillis() : 0;
+    const fresh = !tsMs || (Date.now() - tsMs < 12_000);
+
+    if (otherTyping && fresh) {
+      const alumnoDoc = ALUMNOS_PROGRESO.find(a => a.id === alumnoUid);
+      const otherName = isProf
+        ? (alumnoDoc?.nombre || alumnoDoc?.email || "Alumno")
+        : "Profesor";
+      emitChatTyping(true, `${otherName} está escribiendo...`);
+    } else {
+      emitChatTyping(false);
+    }
+  });
+}
+
 function subscribeChatThread(alumnoUid) {
   clearChatListener();
   activeChatAlumnoUid = alumnoUid || null;
+  lastSentTypingState = false;
+  lastChatMsgCount = 0;
   setChatStatus("");
   updateChatPresenceUI();
 
   if (!currentUser || !activeChatAlumnoUid) {
     if (chatMessagesList) {
-      chatMessagesList.innerHTML = `<div class="chat-msg-text" style="color:var(--muted)">Selecciona un alumno para ver el chat.</div>`;
+      chatMessagesList.innerHTML = "";
+      window.shalomChatUI?.refreshEmpty?.();
     }
     return;
   }
@@ -405,6 +538,8 @@ function subscribeChatThread(alumnoUid) {
       : "Conversación privada con el profesor.";
   }
 
+  subscribeChatMeta(activeChatAlumnoUid);
+
   const msgsCol = collection(db, "chats_directos", activeChatAlumnoUid, "mensajes");
   const qMsgs = query(msgsCol, orderBy("createdAt", "asc"));
 
@@ -412,8 +547,13 @@ function subscribeChatThread(alumnoUid) {
     qMsgs,
     snap => {
       if (!chatMessagesList) return;
+      const totalDocs = snap.size;
+      lastChatMsgCount = totalDocs;
+
       if (snap.empty) {
-        chatMessagesList.innerHTML = `<div class="chat-msg-text" style="color:var(--muted)">Aún no hay mensajes. Escribe el primero.</div>`;
+        chatMessagesList.innerHTML = "";
+        window.shalomChatUI?.refreshEmpty?.();
+        emitChatUnread({ count: 0, clear: true });
         return;
       }
 
@@ -431,7 +571,21 @@ function subscribeChatThread(alumnoUid) {
         })
         .join("");
 
+      window.shalomChatUI?.refreshEmpty?.();
       chatMessagesList.scrollTop = chatMessagesList.scrollHeight;
+
+      const seenKey = getSeenStorageKey(activeChatAlumnoUid);
+      const seenCount = seenKey ? Number(localStorage.getItem(seenKey) || 0) : 0;
+
+      if (chatPanelOpen && document.visibilityState === "visible") {
+        markThreadAsSeen(totalDocs);
+      } else {
+        const incomingFromOther = snap.docs.filter(d => d.data()?.senderUid !== currentUser.uid).length;
+        const unread = Math.max(0, totalDocs - seenCount);
+        if (unread > 0 && incomingFromOther > 0) {
+          emitChatUnread({ count: unread });
+        }
+      }
     },
     err => {
       console.error("Error leyendo chat:", err);
@@ -470,13 +624,13 @@ function renderChatSelector() {
   if (nextUid) chatAlumnoSelect.value = nextUid;
   updateChatPresenceUI();
 
-  if (chatPanelOpen && isTemarioTabActive() && (nextUid !== activeChatAlumnoUid || !unsubChat)) {
+  if (chatPanelOpen && (isTemarioTabActive() || isChatSectionActive()) && (nextUid !== activeChatAlumnoUid || !unsubChat)) {
     subscribeChatThread(nextUid);
   }
 }
 
 function setChatPanelOpen(open) {
-  const canOpen = Boolean(open && currentUser && isTemarioTabActive());
+  const canOpen = Boolean(open && currentUser && (isTemarioTabActive() || isChatSectionActive()));
   chatPanelOpen = canOpen;
 
   if (chatPanel) {
@@ -488,6 +642,7 @@ function setChatPanelOpen(open) {
   }
 
   if (canOpen) {
+    markThreadAsSeen(lastChatMsgCount);
     if (isProf) {
       renderChatSelector();
       subscribeChatThread(chatAlumnoSelect?.value || activeChatAlumnoUid || null);
@@ -496,22 +651,34 @@ function setChatPanelOpen(open) {
     }
     setTimeout(() => chatMessageInput?.focus(), 60);
   } else {
+    setTypingFlagInCloud(false);
     clearChatListener();
   }
 }
 
 function syncChatVisibility() {
-  if (!chatFab) return;
-  const inTemario = isTemarioTabActive();
+  const available = Boolean(currentUser);
+  emitChatAvailability(available);
 
-  if (!currentUser || !inTemario) {
-    chatFab.style.display = "none";
+  if (!available) {
+    if (chatFab) chatFab.style.display = "none";
     setChatPanelOpen(false);
-    if (!currentUser) activeChatAlumnoUid = null;
+    activeChatAlumnoUid = null;
+    emitChatUnread({ count: 0, clear: true });
     return;
   }
 
-  chatFab.style.display = "inline-flex";
+  const inTemario = isTemarioTabActive();
+  const inChatSection = isChatSectionActive();
+
+  if (chatFab) {
+    chatFab.style.display = inTemario ? "inline-flex" : "none";
+  }
+
+  if (!inTemario && !inChatSection) {
+    setChatPanelOpen(false);
+  }
+
   if (isProf) {
     renderChatSelector();
   } else if (chatAlumnoSelect) {
@@ -519,7 +686,9 @@ function syncChatVisibility() {
     updateChatPresenceUI();
   }
 
-  if (chatPanelOpen) {
+  if (inChatSection && !unsubChat) {
+    subscribeChatThread(isProf ? (chatAlumnoSelect?.value || activeChatAlumnoUid || null) : currentUser.uid);
+  } else if (chatPanelOpen) {
     if (isProf) {
       renderChatSelector();
     } else if (activeChatAlumnoUid !== currentUser.uid || !unsubChat) {
@@ -529,6 +698,24 @@ function syncChatVisibility() {
 }
 
 window.syncChatVisibility = syncChatVisibility;
+window.openChatSection = function() {
+  if (!currentUser) return;
+  if (document.getElementById("chat")) {
+    setChatPanelOpen(true);
+    subscribeChatThread(isProf ? (chatAlumnoSelect?.value || activeChatAlumnoUid || null) : currentUser.uid);
+  } else if (isTemarioTabActive()) {
+    setChatPanelOpen(true);
+  }
+};
+
+window.shalomLiveChat = {
+  onTabChange() {
+    syncChatVisibility();
+  },
+  open() {
+    window.openChatSection();
+  }
+};
 
 // Vaciar chat por lotes (getDocs + writeBatch)
 chatClearBtn?.addEventListener("click", async () => {
@@ -548,6 +735,7 @@ chatClearBtn?.addEventListener("click", async () => {
     const batch = writeBatch(db);
     snap.docs.forEach(d => batch.delete(d.ref));
     await batch.commit();
+    markThreadAsSeen(0);
     setChatStatus("Chat vaciado.", "var(--emerald)");
   } catch (err) {
     setChatStatus(`No se pudo vaciar (${err?.code || "firestore"}).`, "#b91c1c");
@@ -556,12 +744,13 @@ chatClearBtn?.addEventListener("click", async () => {
   }
 });
 
-// Re-evaluar visibilidad del chat flotante al cambiar de pestaña
+// Re-evaluar visibilidad del chat al cambiar de pestaña (escritorio y móvil)
 document.addEventListener("click", e => {
   const target = e.target;
   if (!(target instanceof Element)) return;
-  if (target.closest("#nav button[data-tab], [data-jump]")) {
+  if (target.closest("#nav button[data-tab], [data-jump], #mobileBottomNav button[data-mobile-tab], #mobileMoreSheet button[data-mobile-tab]")) {
     requestAnimationFrame(syncChatVisibility);
+    setTimeout(syncChatVisibility, 80);
   }
 });
 
@@ -867,18 +1056,21 @@ perfilGearBtn?.addEventListener("click", () => {
 });
 
 perfilConfigCloseBtn?.addEventListener("click", () => setPerfilConfigOpen(false));
-configLogoutBtn?.addEventListener("click", () => signOut(auth));
+configLogoutBtn?.addEventListener("click", () => {
+  setTypingFlagInCloud(false);
+  signOut(auth);
+});
 
-// Eventos del chat flotante 1 a 1
+// Eventos del chat 1 a 1
 chatFab?.addEventListener("click", () => {
-  if (!currentUser || !isTemarioTabActive()) return;
+  if (!currentUser) return;
   setChatPanelOpen(!chatPanelOpen);
 });
 
 chatClose?.addEventListener("click", () => setChatPanelOpen(false));
 
 chatAlumnoSelect?.addEventListener("change", () => {
-  if (chatPanelOpen && isTemarioTabActive()) {
+  if (chatPanelOpen || isChatSectionActive()) {
     subscribeChatThread(chatAlumnoSelect.value || null);
   } else {
     activeChatAlumnoUid = chatAlumnoSelect.value || null;
@@ -886,15 +1078,28 @@ chatAlumnoSelect?.addEventListener("change", () => {
   }
 });
 
+chatMessageInput?.addEventListener("input", () => {
+  if (!currentUser || !activeChatAlumnoUid) return;
+  const hasText = Boolean((chatMessageInput.value || "").trim());
+  if (hasText) {
+    setTypingFlagInCloud(true);
+    scheduleTypingStop();
+  } else {
+    if (typingDebounceTimer) clearTimeout(typingDebounceTimer);
+    setTypingFlagInCloud(false);
+  }
+});
+
 chatSendForm?.addEventListener("submit", async e => {
   e.preventDefault();
-  if (!currentUser || !activeChatAlumnoUid || !isTemarioTabActive()) return;
+  if (!currentUser || !activeChatAlumnoUid) return;
 
   const text = (chatMessageInput?.value || "").trim();
   if (!text) return;
 
   if (chatSendBtn) chatSendBtn.disabled = true;
   setChatStatus("");
+  if (typingDebounceTimer) clearTimeout(typingDebounceTimer);
 
   try {
     const msgsCol = collection(db, "chats_directos", activeChatAlumnoUid, "mensajes");
@@ -906,6 +1111,7 @@ chatSendForm?.addEventListener("submit", async e => {
       createdAt: serverTimestamp()
     });
     if (chatMessageInput) chatMessageInput.value = "";
+    await setTypingFlagInCloud(false);
   } catch (err) {
     setChatStatus(`No se pudo enviar (${err?.code || "firestore"}).`, "#b91c1c");
   } finally {
@@ -1557,7 +1763,6 @@ onAuthStateChanged(auth, async user => {
   isProf = Boolean(user && user.uid === PROF_UID);
   const isAlumno = Boolean(user && !isProf);
 
-  // Bloquear o desbloquear Temario según autenticación
   if (temarioLockedMsg) temarioLockedMsg.style.display = currentUser ? "none" : "flex";
   if (temarioUnlockedContent) temarioUnlockedContent.style.display = currentUser ? "block" : "none";
 
@@ -1603,7 +1808,6 @@ onAuthStateChanged(auth, async user => {
   if (currentUser) {
     startPresenceHeartbeat();
 
-    // Escuchar Temario solo con sesión activa (respalda allow read: if isSignedIn())
     const qTem = query(temarioCol, orderBy("createdAt", "asc"));
     unsubTemario = onSnapshot(
       qTem,
@@ -1777,6 +1981,7 @@ perfilForm?.addEventListener("submit", async e => {
 });
 
 perfilLogoutBtn?.addEventListener("click", () => {
+  setTypingFlagInCloud(false);
   touchPresence(false);
   signOut(auth);
 });
@@ -1810,6 +2015,7 @@ profLoginForm?.addEventListener("submit", async e => {
 
 profResetBtn?.addEventListener("click", () => enviarResetPassword(profEmail));
 profLogout?.addEventListener("click", () => {
+  setTypingFlagInCloud(false);
   touchPresence(false);
   signOut(auth);
 });
@@ -1842,6 +2048,7 @@ alumnoRegisterBtn?.addEventListener("click", async () => {
 
 alumnoResetBtn?.addEventListener("click", () => enviarResetPassword(alumnoEmail));
 alumnoLogout?.addEventListener("click", () => {
+  setTypingFlagInCloud(false);
   touchPresence(false);
   signOut(auth);
 });
