@@ -251,9 +251,12 @@ function safeImageUrl(url = "") {
 function safePhotoData(data = "") {
   if (typeof data !== "string") return "";
   const trimmed = data.trim();
-  if (!trimmed.startsWith("data:image/")) return "";
-  if (trimmed.length > 450000) return "";
-  return trimmed;
+  if (!trimmed) return "";
+  if (trimmed.startsWith("data:image/")) {
+    if (trimmed.length > 450000) return "";
+    return trimmed;
+  }
+  return safeImageUrl(trimmed);
 }
 
 function getInitials(label = "") {
@@ -264,18 +267,173 @@ function getInitials(label = "") {
   return clean.slice(0, 2).toUpperCase();
 }
 
+// --- Avatares estilo Instagram (Cabecera PC "S", Barra inferior móvil "Perfil" y Chat) ---
+function syncBrandAndNavAvatars() {
+  const myDoc = currentUser ? ALUMNOS_PROGRESO.find(a => a.id === currentUser.uid) : null;
+  const photoUrl = currentUser
+    ? (
+        safePhotoData(currentProfile.photoData) ||
+        safePhotoData(myDoc?.photoData || "") ||
+        safeImageUrl(currentUser.photoURL || "")
+      )
+    : "";
+  const label = currentUser?.displayName || currentProfile.nombre || currentUser?.email || "Perfil";
+
+  // 1. Cabecera PC: prioriza .brand-badge (donde está la "S") y cae a .brand-logo
+  const brandLogo =
+    document.querySelector(".brand-badge") ||
+    document.querySelector(".brand-logo") ||
+    document.querySelector(".topbar .logo") ||
+    document.querySelector("header .logo");
+
+  if (brandLogo) {
+    let img = brandLogo.querySelector(".brand-avatar-img");
+    if (currentUser && photoUrl) {
+      if (!img) {
+        img = document.createElement("img");
+        img.className = "brand-avatar-img";
+        brandLogo.appendChild(img);
+      }
+      img.alt = label;
+      const applyBrandLoaded = () => {
+        brandLogo.classList.add("has-user-avatar");
+        Array.from(brandLogo.childNodes).forEach(node => {
+          if (node !== img && node.nodeType === Node.TEXT_NODE) node.textContent = "";
+          if (node !== img && node.nodeType === Node.ELEMENT_NODE && !node.classList.contains("brand-avatar-img")) {
+            node.style.display = "none";
+          }
+        });
+      };
+      const applyBrandFallback = () => {
+        img?.remove();
+        brandLogo.classList.remove("has-user-avatar");
+        Array.from(brandLogo.childNodes).forEach(node => {
+          if (node.nodeType === Node.ELEMENT_NODE) node.style.display = "";
+        });
+        if (!brandLogo.textContent.trim()) brandLogo.textContent = "S";
+      };
+      img.onload = applyBrandLoaded;
+      img.onerror = applyBrandFallback;
+      if (img.src !== photoUrl) img.src = photoUrl;
+      if (img.complete && img.naturalWidth > 0) applyBrandLoaded();
+    } else {
+      img?.remove();
+      brandLogo.classList.remove("has-user-avatar");
+      Array.from(brandLogo.childNodes).forEach(node => {
+        if (node.nodeType === Node.ELEMENT_NODE) node.style.display = "";
+      });
+      if (!brandLogo.textContent.trim()) brandLogo.textContent = "S";
+    }
+  }
+
+  // 2. Barra inferior móvil / nav: círculo en Perfil al iniciar sesión
+  const profileButtons = document.querySelectorAll(
+    '[data-mobile-tab="perfil"], #nav button[data-tab="perfil"]'
+  );
+
+  profileButtons.forEach(btn => {
+    const isMobile = btn.matches('[data-mobile-tab="perfil"]');
+    const ringClass = isMobile ? "mobile-avatar-ring" : "nav-avatar-ring";
+    let ring = btn.querySelector(`.${ringClass}`);
+
+    if (currentUser && photoUrl) {
+      if (!ring) {
+        ring = document.createElement("span");
+        ring.className = ringClass;
+        const img = document.createElement("img");
+        img.alt = "Perfil";
+        ring.appendChild(img);
+        btn.prepend(ring);
+      }
+      const img = ring.querySelector("img");
+      if (img) {
+        const applyBtnLoaded = () => {
+          btn.querySelectorAll("svg, .icon").forEach(icon => {
+            icon.style.display = "none";
+          });
+        };
+        const applyBtnFallback = () => {
+          ring?.remove();
+          btn.querySelectorAll("svg, .icon").forEach(icon => {
+            icon.style.display = "";
+          });
+        };
+        img.onload = applyBtnLoaded;
+        img.onerror = applyBtnFallback;
+        if (img.src !== photoUrl) img.src = photoUrl;
+        if (img.complete && img.naturalWidth > 0) applyBtnLoaded();
+      }
+    } else {
+      ring?.remove();
+      btn.querySelectorAll("svg, .icon").forEach(icon => {
+        icon.style.display = "";
+      });
+    }
+  });
+}
+
+window.shalomSyncAvatars = syncBrandAndNavAvatars;
+
+function syncChatAvatars() {
+  if (!currentUser) {
+    window.shalomChatUI?.setAvatars?.(null);
+    window.dispatchEvent(new CustomEvent("chat:avatars", { detail: null }));
+    return;
+  }
+
+  const myPhoto = safePhotoData(currentProfile.photoData) || safeImageUrl(currentUser.photoURL || "");
+  const myName = currentProfile.nombre || currentUser.email || (isProf ? "Profesor" : "Alumno");
+
+  const profDoc = ALUMNOS_PROGRESO.find(a => a.id === PROF_UID);
+  const profPhoto = safePhotoData(profDoc?.photoData || "");
+  const profName = profDoc?.nombre || profDoc?.email || "Profesor Shalom";
+
+  const peerDoc = isProf && activeChatAlumnoUid
+    ? ALUMNOS_PROGRESO.find(a => a.id === activeChatAlumnoUid)
+    : profDoc;
+  const peerPhoto = isProf
+    ? safePhotoData(peerDoc?.photoData || "")
+    : profPhoto;
+  const peerName = isProf
+    ? (peerDoc?.nombre || peerDoc?.email || "Alumno")
+    : profName;
+
+  const detail = {
+    self: { uid: currentUser.uid, name: myName, photo: myPhoto, initials: getInitials(myName) },
+    peer: { uid: peerDoc?.id || PROF_UID, name: peerName, photo: peerPhoto, initials: getInitials(peerName) },
+    prof: { uid: PROF_UID, name: profName, photo: profPhoto, initials: getInitials(profName) }
+  };
+
+  window.shalomChatUI?.setAvatars?.(detail);
+  window.dispatchEvent(new CustomEvent("chat:avatars", { detail }));
+}
+
 // --- Helpers de UI del chat (typing, unread, empty) ---
 function emitChatTyping(typing, label = "Escribiendo...") {
+  const active = Boolean(typing);
   const safeLabel =
     typeof label === "string" && label.trim() && !label.includes("undefined")
       ? label.trim()
       : "Escribiendo...";
 
-  if (window.shalomChatUI?.setTyping) {
-    window.shalomChatUI.setTyping(Boolean(typing), safeLabel);
-    return;
+  const banner =
+    document.getElementById("chatTypingBanner") ||
+    chatPanel?.querySelector(".chat-typing-banner") ||
+    null;
+
+  if (banner) {
+    banner.classList.toggle("active", active);
+    banner.setAttribute("aria-hidden", String(!active));
+    const textEl = banner.querySelector("[data-typing-text], .typing-text, span:first-child") || banner;
+    if (textEl && !textEl.classList?.contains("typing-dots")) {
+      textEl.textContent = safeLabel;
+    }
   }
-  window.dispatchEvent(new CustomEvent("chat:typing", { detail: { typing: Boolean(typing), label: safeLabel } }));
+
+  if (window.shalomChatUI?.setTyping) {
+    window.shalomChatUI.setTyping(active, safeLabel);
+  }
+  window.dispatchEvent(new CustomEvent("chat:typing", { detail: { typing: active, label: safeLabel } }));
 }
 
 function emitChatUnread(detail) {
@@ -551,6 +709,7 @@ function updateChatPresenceUI() {
   const info = getPresenceInfo(targetDoc);
   chatPresenceDot.classList.toggle("online", info.online);
   chatPresenceText.textContent = info.label;
+  syncChatAvatars();
 }
 
 function subscribeChatMeta(alumnoUid) {
@@ -575,7 +734,7 @@ function subscribeChatMeta(alumnoUid) {
       const otherTyping = isProf ? Boolean(data.typingAlumno) : Boolean(data.typingProfesor);
       const ts = isProf ? data.typingAlumnoAt : data.typingProfesorAt;
       const tsMs = ts && typeof ts.toMillis === "function" ? ts.toMillis() : 0;
-      const fresh = !tsMs || (Math.abs(Date.now() - tsMs) < 15_000);
+      const fresh = !tsMs || (Math.abs(Date.now() - tsMs) < 25_000);
 
       if (otherTyping && fresh) {
         const alumnoDoc = ALUMNOS_PROGRESO.find(a => a.id === alumnoUid);
@@ -637,15 +796,33 @@ function subscribeChatThread(alumnoUid) {
         return;
       }
 
+      const myPhoto = safePhotoData(currentProfile.photoData) || safeImageUrl(currentUser.photoURL || "");
+      const myName = currentProfile.nombre || currentUser.email || (isProf ? "Profesor" : "Alumno");
+      const profDoc = ALUMNOS_PROGRESO.find(a => a.id === PROF_UID);
+      const profPhoto = safePhotoData(profDoc?.photoData || "");
+      const alumnoDoc = ALUMNOS_PROGRESO.find(a => a.id === activeChatAlumnoUid);
+      const alumnoPhoto = safePhotoData(alumnoDoc?.photoData || "");
+
       chatMessagesList.innerHTML = snap.docs
         .map(d => {
           const m = d.data();
           const esMio = m.senderUid === currentUser.uid;
           const autor = m.senderRole === "profesor" ? "Profesor" : "Alumno";
+          const avatarPhoto = esMio
+            ? myPhoto
+            : (m.senderRole === "profesor" ? profPhoto : alumnoPhoto);
+          const avatarLabel = esMio ? myName : autor;
+          const avatarHtml = avatarPhoto
+            ? `<img class="chat-msg-avatar" src="${escapeHtml(avatarPhoto)}" alt="${escapeHtml(avatarLabel)}" loading="lazy" />`
+            : `<span class="chat-msg-avatar chat-msg-avatar-fallback">${escapeHtml(getInitials(avatarLabel))}</span>`;
+
           return `
             <div class="chat-msg ${esMio ? "mine" : ""}">
-              <div class="chat-msg-meta">${escapeHtml(autor)}</div>
-              <div class="chat-msg-text">${escapeHtml(m.text || "")}</div>
+              ${avatarHtml}
+              <div class="chat-msg-bubble">
+                <div class="chat-msg-meta">${escapeHtml(autor)}</div>
+                <div class="chat-msg-text">${escapeHtml(m.text || "")}</div>
+              </div>
             </div>
           `;
         })
@@ -757,6 +934,7 @@ function syncChatVisibility() {
     setChatPanelOpen(false);
     activeChatAlumnoUid = null;
     emitChatUnread({ count: 0, clear: true });
+    syncChatAvatars();
     return;
   }
 
@@ -772,6 +950,8 @@ function syncChatVisibility() {
     chatAlumnoSelect.style.display = "none";
     updateChatPresenceUI();
   }
+
+  syncChatAvatars();
 
   if (inChatSection) {
     chatPanelOpen = true;
@@ -811,6 +991,7 @@ window.openChatSection = function() {
 window.shalomLiveChat = {
   onTabChange() {
     syncChatVisibility();
+    syncBrandAndNavAvatars();
   },
   open() {
     window.openChatSection();
@@ -844,13 +1025,19 @@ chatClearBtn?.addEventListener("click", async () => {
   }
 });
 
-// Re-evaluar visibilidad del chat al cambiar de pestaña (escritorio y móvil)
+// Re-evaluar visibilidad del chat y avatares al cambiar de pestaña (escritorio y móvil)
 document.addEventListener("click", e => {
   const target = e.target;
   if (!(target instanceof Element)) return;
   if (target.closest("#nav button[data-tab], [data-jump], #mobileBottomNav button[data-mobile-tab], #mobileMoreSheet button[data-mobile-tab]")) {
-    requestAnimationFrame(syncChatVisibility);
-    setTimeout(syncChatVisibility, 80);
+    requestAnimationFrame(() => {
+      syncChatVisibility();
+      syncBrandAndNavAvatars();
+    });
+    setTimeout(() => {
+      syncChatVisibility();
+      syncBrandAndNavAvatars();
+    }, 80);
   }
 });
 
@@ -1331,12 +1518,16 @@ function renderAvatarPreview() {
     perfilAvatarFallback.style.display = "grid";
     if (perfilFotoRemove) perfilFotoRemove.style.display = "none";
   }
+  syncBrandAndNavAvatars();
+  syncChatAvatars();
 }
 
 function renderPerfilUI() {
   if (!perfilGuestMsg || !perfilContent) return;
 
   syncPerfilConfigVisibility();
+  syncBrandAndNavAvatars();
+  syncChatAvatars();
 
   if (!currentUser) {
     perfilGuestMsg.style.display = "grid";
@@ -1884,6 +2075,9 @@ onAuthStateChanged(auth, async user => {
   };
   if (perfilStatus) perfilStatus.textContent = "";
 
+  syncBrandAndNavAvatars();
+  syncChatAvatars();
+
   if (temaForm) temaForm.style.display = isProf ? "flex" : "none";
   if (profLoginForm) profLoginForm.style.display = isProf ? "none" : "flex";
   if (profLogout) profLogout.style.display = isProf ? "inline-block" : "none";
@@ -1939,6 +2133,8 @@ onAuthStateChanged(auth, async user => {
         habilidadesProfe: Array.isArray(d.habilidadesProfe) ? d.habilidadesProfe : [],
         notaProfesor: d.notaProfesor || ""
       };
+      syncBrandAndNavAvatars();
+      syncChatAvatars();
     } else if (!isProf) {
       await syncProgressToCloud();
     }
@@ -1957,6 +2153,8 @@ onAuthStateChanged(auth, async user => {
             habilidadesProfe: Array.isArray(data.habilidadesProfe) ? data.habilidadesProfe : [],
             notaProfesor: data.notaProfesor || ""
           };
+          syncBrandAndNavAvatars();
+          syncChatAvatars();
           renderTemario();
         }
       });
@@ -1966,6 +2164,8 @@ onAuthStateChanged(auth, async user => {
       ALUMNOS_PROGRESO = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderProfProgress();
       renderComunidadPerfiles();
+      syncBrandAndNavAvatars();
+      syncChatAvatars();
       if (isProf) {
         renderChatSelector();
         if (isChatSectionActive() && !unsubChat) {
@@ -1986,6 +2186,7 @@ onAuthStateChanged(auth, async user => {
   renderTemario();
   renderPerfilUI();
   renderComunidadPerfiles();
+  syncBrandAndNavAvatars();
   syncChatVisibility();
 });
 
@@ -2070,6 +2271,8 @@ perfilForm?.addEventListener("submit", async e => {
     await syncProgressToCloud();
     cropSourceImg = null;
     syncCropSlidersUI();
+    syncBrandAndNavAvatars();
+    syncChatAvatars();
     if (perfilStatus) {
       perfilStatus.style.color = "var(--emerald)";
       perfilStatus.textContent = "Perfil guardado correctamente.";
