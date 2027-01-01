@@ -433,6 +433,32 @@ button.btn:hover { transform: translateY(-1px); }
   flex-direction: column;
 }
 
+/* Modo embebido independiente dentro de la sección #chat */
+#chat .dudas-panel.chat-panel.embedded,
+#chat .dudas-panel.chat-panel.open.embedded {
+  position: static;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  top: auto;
+  width: 100%;
+  max-width: none;
+  max-height: 75dvh;
+  margin-top: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+  z-index: 1;
+}
+
+#chat .chat-panel.embedded .chat-messages-list {
+  flex: 1;
+  min-height: 220px;
+  max-height: 46dvh;
+}
+
 .chat-body {
   padding: 0.65rem 0.9rem 0;
   display: flex;
@@ -495,6 +521,7 @@ body.chat-fullscreen-active .dudas-fab {
   height: var(--chat-vh, 100dvh);
   max-width: none;
   max-height: none;
+  margin-top: 0;
   border-radius: 0;
   z-index: 9999;
   display: flex;
@@ -1228,6 +1255,13 @@ body.chat-fullscreen-active .dudas-fab {
     z-index: 120;
   }
 
+  #chat .dudas-panel.chat-panel.embedded,
+  #chat .dudas-panel.chat-panel.open.embedded {
+    width: 100%;
+    max-height: calc(100dvh - 9.5rem);
+    margin-top: 0.65rem;
+  }
+
   .dudas-panel.chat-panel.open.is-fullscreen {
     top: var(--chat-offset-top, 0px);
     left: 0;
@@ -1396,6 +1430,7 @@ body.chat-fullscreen-active #chat .hero-card {
     padding: 0.75rem 0.75rem 0;
   }
 }
+
 /* ESTADO VACÍO, ESCRIBIENDO... Y CONTADOR DE NO LEÍDOS */
 .chat-empty-state {
   margin: auto;
@@ -1500,4 +1535,45 @@ body.chat-fullscreen-active #chat .hero-card {
 
 .mobile-bottom-nav button {
   position: relative;
+}
+
+
+
+
+
+
+@media (max-width: 768px) {
+  #chat .dudas-panel.chat-panel.embedded,
+  #chat .dudas-panel.chat-panel.open.embedded {
+    position: fixed;
+    top: var(--chat-offset-top, 0px);
+    left: 0;
+    right: 0;
+    bottom: auto;
+    width: 100vw;
+    height: var(--chat-vh, 100dvh);
+    max-width: none;
+    max-height: none;
+    margin-top: 0;
+    border-radius: 0;
+    z-index: 9999;
+  }
+}
+
+body.chat-fullscreen-active #chat .dudas-panel.chat-panel.embedded,
+body.chat-fullscreen-active #chat .dudas-panel.chat-panel.open.embedded,
+.dudas-panel.chat-panel.embedded.is-fullscreen,
+.dudas-panel.chat-panel.open.embedded.is-fullscreen {
+  position: fixed;
+  top: var(--chat-offset-top, 0px);
+  left: 0;
+  right: 0;
+  bottom: auto;
+  width: 100vw;
+  height: var(--chat-vh, 100dvh);
+  max-width: none;
+  max-height: none;
+  margin-top: 0;
+  border-radius: 0;
+  z-index: 9999;
 }
