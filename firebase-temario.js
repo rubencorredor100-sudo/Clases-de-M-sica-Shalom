@@ -267,7 +267,7 @@ function getInitials(label = "") {
   return clean.slice(0, 2).toUpperCase();
 }
 
-// --- Avatares estilo Instagram (Cabecera PC "S", Barra inferior móvil "Perfil" y Chat) ---
+// --- Avatares estilo Instagram y nombre del usuario en cabecera ---
 function syncBrandAndNavAvatars() {
   const myDoc = currentUser ? ALUMNOS_PROGRESO.find(a => a.id === currentUser.uid) : null;
   const photoUrl = currentUser
@@ -277,7 +277,29 @@ function syncBrandAndNavAvatars() {
         safeImageUrl(currentUser.photoURL || "")
       )
     : "";
-  const label = currentUser?.displayName || currentProfile.nombre || currentUser?.email || "Perfil";
+  const savedName = (currentProfile.nombre || myDoc?.nombre || "").trim();
+  const fallbackName = currentUser?.displayName?.trim()
+    || (currentUser?.email ? currentUser.email.split("@")[0] : "");
+  const displayName = currentUser ? (savedName || fallbackName) : "";
+  const label = displayName || currentUser?.email || "Perfil";
+
+  // 0. Nombre del usuario debajo de "Clases de Musica Shalom" en cabecera
+  const brandTitle =
+    document.querySelector(".brand-title") ||
+    document.querySelector(".topbar h1") ||
+    document.querySelector("header h1");
+
+  let brandUserName = document.getElementById("brandUserName");
+  if (!brandUserName && brandTitle?.parentElement) {
+    brandUserName = document.createElement("span");
+    brandUserName.id = "brandUserName";
+    brandUserName.className = "brand-user-name";
+    brandTitle.insertAdjacentElement("afterend", brandUserName);
+  }
+  if (brandUserName) {
+    brandUserName.textContent = displayName;
+    brandUserName.style.display = displayName ? "block" : "none";
+  }
 
   // 1. Cabecera PC: prioriza .brand-badge (donde está la "S") y cae a .brand-logo
   const brandLogo =

@@ -1753,3 +1753,67 @@ body.chat-fullscreen-active #chat .dudas-panel.chat-panel.open.embedded,
   display: inline-flex;
   align-items: center;
 }
+
+
+
+
+/* Cabecera: apilar título y nombre sin romper el aro */
+.topbar .brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 2px;
+}
+
+.brand-text h1 {
+  margin: 0;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Nombre del usuario: píldora/etiqueta moderna con acento musical */
+.brand-user-name {
+  display: none;
+  align-self: flex-start;
+  max-width: 240px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+
+  /* Degradado sutil acorde a tu tema (teal -> sky) */
+  color: #e6fffa;
+  background: linear-gradient(90deg, rgba(45, 212, 191, 0.2), rgba(56, 189, 248, 0.16));
+  border: 1px solid rgba(45, 212, 191, 0.42);
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.14);
+  backdrop-filter: blur(6px);
+}
+
+.brand-user-name::before {
+  content: "♪ ";
+  color: #2dd4bf;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .brand-user-name {
+    max-width: 150px;
+    font-size: 0.68rem;
+    padding: 1px 7px;
+  }
+}
