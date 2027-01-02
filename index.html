@@ -327,6 +327,14 @@
           </div>
         </form>
 
+        <div class="hero-card" id="temarioResumeBanner" style="display:none;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.85rem">
+          <div>
+            <span style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">Retomar donde ibas</span>
+            <div id="temarioResumeTitle" style="font-weight:700;font-size:.98rem"></div>
+          </div>
+          <button class="btn btn-teal" type="button" id="temarioResumeBtn">Continuar leyendo</button>
+        </div>
+
         <div class="dark-box temario-progress">
           <div class="tp-top">
             <strong>Progreso del temario</strong>
@@ -336,6 +344,8 @@
             <div class="tp-fill" id="tpFill"></div>
           </div>
         </div>
+
+        <div id="temarioLinkToast" role="status" aria-live="polite" style="display:none;margin:.55rem 0 .2rem;font-size:.85rem;font-weight:600;color:var(--emerald)"></div>
 
         <div class="temario-list" id="temarioList"></div>
       </div>
@@ -420,7 +430,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
           <div>
             <strong style="font-size:1.05rem">Configuración y edición de perfil</strong>
-            <p style="margin:.15rem 0 0;color:var(--muted);font-size:.84rem">Edita tu foto, datos, sesión y eliminación de cuenta.</p>
+            <p style="margin:.15rem 0 0;color:var(--muted);font-size:.84rem">Edita tu foto, datos, notificaciones, sesión y eliminación de cuenta.</p>
           </div>
           <button class="btn btn-ghost" type="button" id="perfilConfigCloseBtn">Volver a mi perfil</button>
         </div>
@@ -504,6 +514,34 @@
           </div>
           <div id="perfilStatus" style="font-size:.85rem;font-weight:600;color:var(--emerald)"></div>
         </form>
+
+        <div class="hero-card" id="notifSettingsBox" style="flex-direction:column;align-items:stretch;gap:.75rem;background:#f8fafc">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap">
+            <div>
+              <strong style="font-size:.98rem">Notificaciones push en este dispositivo</strong>
+              <p style="margin:.15rem 0 0;color:var(--muted);font-size:.82rem">
+                En iPhone/iPad, instala la app en pantalla de inicio antes de activarlas.
+              </p>
+            </div>
+            <button class="btn btn-teal" type="button" id="notifTogglePushBtn">Activar notificaciones</button>
+          </div>
+
+          <div style="display:grid;gap:.45rem;font-size:.88rem">
+            <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+              <input type="checkbox" id="notifPrefChat" checked />
+              <span>Mensajes nuevos en el chat</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+              <input type="checkbox" id="notifPrefTemario" checked />
+              <span>Publicación de nuevo temario</span>
+            </label>
+            <label style="display:flex;align-items:center;gap:.5rem;cursor:pointer">
+              <input type="checkbox" id="notifPrefUpdates" checked />
+              <span>Actualizaciones y avisos de clase</span>
+            </label>
+          </div>
+          <div id="notifStatusText" style="font-size:.82rem;color:var(--muted);font-weight:600">Estado: sin activar</div>
+        </div>
 
         <div class="two" style="gap:1rem">
           <div class="hero-card" style="flex-direction:column;align-items:stretch;gap:.7rem;background:#f8fafc">
@@ -780,6 +818,8 @@
 
   <script type="module" src="./firebase-temario.js"></script>
   <script>
+    window.SHALOM_FCM_VAPID_KEY = 'BIEVnGZIZYZHhwcuQAs1T7ncXlZ8YEZittWRQxViwuQLSv8WIj-4ssa9QUU86DEFBZ_H4EiyRpJB2L7aMqaIwwc';
+
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -787,6 +827,204 @@
     }
 
     (function () {
+      const NOTIF_PREFS_KEY = 'shalom_notif_prefs_v1';
+      const NOTIF_TOKEN_KEY = 'shalom_notif_token_v1';
+      const notifToggleBtn = document.getElementById('notifTogglePushBtn');
+      const notifStatusText = document.getElementById('notifStatusText');
+      const prefChat = document.getElementById('notifPrefChat');
+      const prefTemario = document.getElementById('notifPrefTemario');
+      const prefUpdates = document.getElementById('notifPrefUpdates');
+
+      function loadNotifPrefs() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(NOTIF_PREFS_KEY) || '{}');
+          return {
+            chat: parsed.chat !== false,
+            temario: parsed.temario !== false,
+            updates: parsed.updates !== false
+          };
+        } catch {
+          return { chat: true, temario: true, updates: true };
+        }
+      }
+
+      function saveNotifPrefs(prefs) {
+        try {
+          localStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(prefs));
+        } catch {}
+        window.dispatchEvent(new CustomEvent('notifications:prefs-changed', { detail: prefs }));
+      }
+
+      function syncNotifUI() {
+        const prefs = loadNotifPrefs();
+        if (prefChat) prefChat.checked = prefs.chat;
+        if (prefTemario) prefTemario.checked = prefs.temario;
+        if (prefUpdates) prefUpdates.checked = prefs.updates;
+
+        const savedToken = localStorage.getItem(NOTIF_TOKEN_KEY) || '';
+        const permission = ('Notification' in window) ? Notification.permission : 'unsupported';
+
+        if (notifToggleBtn) {
+          notifToggleBtn.textContent = (permission === 'granted' && savedToken)
+            ? 'Desactivar notificaciones'
+            : 'Activar notificaciones';
+        }
+        if (notifStatusText) {
+          if (permission === 'unsupported') {
+            notifStatusText.textContent = 'Estado: este navegador no soporta notificaciones push.';
+          } else if (permission === 'denied') {
+            notifStatusText.textContent = 'Estado: bloqueadas en el navegador o sistema.';
+          } else if (permission === 'granted' && savedToken) {
+            notifStatusText.textContent = 'Estado: activas en este dispositivo.';
+          } else if (permission === 'granted') {
+            notifStatusText.textContent = 'Estado: permiso concedido (pendiente de vincular token en Firebase).';
+          } else {
+            notifStatusText.textContent = 'Estado: sin activar.';
+          }
+        }
+      }
+
+      function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+        const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const rawData = atob(base64);
+        return Uint8Array.from([...rawData].map((ch) => ch.charCodeAt(0)));
+      }
+
+      async function enablePushNotifications() {
+        if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+          syncNotifUI();
+          return null;
+        }
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+          syncNotifUI();
+          return null;
+        }
+
+        const registration = await navigator.serviceWorker.ready;
+        let token = '';
+
+        if (typeof window.shalomRegisterFcmToken === 'function') {
+          token = String(await window.shalomRegisterFcmToken({
+            vapidKey: window.SHALOM_FCM_VAPID_KEY,
+            registration,
+            prefs: loadNotifPrefs()
+          }) || '');
+        } else if (registration.pushManager && window.SHALOM_FCM_VAPID_KEY) {
+          const existingSub = await registration.pushManager.getSubscription();
+          const sub = existingSub || await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(window.SHALOM_FCM_VAPID_KEY)
+          });
+          token = sub ? JSON.stringify(sub.toJSON()) : '';
+        }
+
+        if (token) {
+          localStorage.setItem(NOTIF_TOKEN_KEY, token);
+          window.dispatchEvent(new CustomEvent('notifications:token', {
+            detail: { token, prefs: loadNotifPrefs(), vapidKey: window.SHALOM_FCM_VAPID_KEY }
+          }));
+        }
+        syncNotifUI();
+        return token;
+      }
+
+      async function disablePushNotifications() {
+        const prevToken = localStorage.getItem(NOTIF_TOKEN_KEY) || '';
+        localStorage.removeItem(NOTIF_TOKEN_KEY);
+        if (typeof window.shalomUnregisterFcmToken === 'function') {
+          try {
+            await window.shalomUnregisterFcmToken(prevToken);
+          } catch {}
+        }
+        window.dispatchEvent(new CustomEvent('notifications:token', {
+          detail: { token: '', removedToken: prevToken, prefs: loadNotifPrefs() }
+        }));
+        syncNotifUI();
+      }
+
+      [prefChat, prefTemario, prefUpdates].forEach((el) => {
+        el?.addEventListener('change', () => {
+          saveNotifPrefs({
+            chat: Boolean(prefChat?.checked),
+            temario: Boolean(prefTemario?.checked),
+            updates: Boolean(prefUpdates?.checked)
+          });
+        });
+      });
+
+      notifToggleBtn?.addEventListener('click', async () => {
+        const savedToken = localStorage.getItem(NOTIF_TOKEN_KEY) || '';
+        const granted = ('Notification' in window) && Notification.permission === 'granted';
+        notifToggleBtn.disabled = true;
+        try {
+          if (granted && savedToken) await disablePushNotifications();
+          else await enablePushNotifications();
+        } finally {
+          notifToggleBtn.disabled = false;
+        }
+      });
+
+      window.shalomNotifications = {
+        vapidKey: window.SHALOM_FCM_VAPID_KEY,
+        getPrefs: loadNotifPrefs,
+        getToken: () => localStorage.getItem(NOTIF_TOKEN_KEY) || '',
+        enable: enablePushNotifications,
+        disable: disablePushNotifications,
+        refreshUI: syncNotifUI
+      };
+
+      syncNotifUI();
+
+      // Helpers de Temario: "Retomar donde ibas" y enlace directo por hash (#tema=...)
+      const resumeBanner = document.getElementById('temarioResumeBanner');
+      const resumeTitle = document.getElementById('temarioResumeTitle');
+      const resumeBtn = document.getElementById('temarioResumeBtn');
+      const linkToast = document.getElementById('temarioLinkToast');
+      let resumeTemaId = '';
+      let toastTimer = null;
+
+      function getHashTemaId() {
+        const h = String(location.hash || '');
+        const match = h.match(/^#tema=([^&]+)/);
+        return match ? decodeURIComponent(match[1]) : '';
+      }
+
+      function setTemarioResume(tema) {
+        if (!resumeBanner || !resumeTitle) return;
+        if (!tema || !tema.id || !tema.titulo) {
+          resumeTemaId = '';
+          resumeBanner.style.display = 'none';
+          return;
+        }
+        resumeTemaId = String(tema.id);
+        resumeTitle.textContent = String(tema.titulo);
+        resumeBanner.style.display = 'flex';
+      }
+
+      function showTemarioToast(message) {
+        if (!linkToast) return;
+        linkToast.textContent = message;
+        linkToast.style.display = 'block';
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          linkToast.style.display = 'none';
+        }, 2600);
+      }
+
+      resumeBtn?.addEventListener('click', () => {
+        if (!resumeTemaId) return;
+        window.dispatchEvent(new CustomEvent('temario:jump', { detail: { id: resumeTemaId } }));
+      });
+
+      window.shalomTemarioUI = {
+        setResume: setTemarioResume,
+        clearResume: () => setTemarioResume(null),
+        showToast: showTemarioToast,
+        getHashTemaId
+      };
+
       const sheet = document.getElementById('mobileMoreSheet');
       const backdrop = document.getElementById('mobileSheetBackdrop');
       const moreBtn = document.getElementById('mobileMoreBtn');

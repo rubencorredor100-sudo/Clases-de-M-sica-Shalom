@@ -24,8 +24,14 @@ import {
   writeBatch,
   query,
   orderBy,
-  serverTimestamp
+  serverTimestamp,
+  deleteField
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+  getMessaging,
+  getToken,
+  onMessage
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA5Mqqg5fScelwawh2Vvc9tyPY_jwNQ2JI",
@@ -35,6 +41,11 @@ const firebaseConfig = {
   messagingSenderId: "655552830081",
   appId: "1:655552830081:web:acad2a9117a746275d0b80"
 };
+
+const VAPID_KEY = "BIEVnGZIZYZHhwcuQAs1T7ncXlZ8YEZittWRQxViwuQLSv8WIj-4ssa9QUU86DEFBZ_H4EiyRpJB2L7aMqaIwwc";
+const DEVICE_KEY = "shalom_device_id_v1";
+const LAST_TEMA_KEY = "shalom_ultimo_tema_v1";
+const KUDOS_KEY = "shalom_kudos_sent_v1";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
@@ -78,6 +89,17 @@ let presenceTimer = null;
 let typingDebounceTimer = null;
 let lastSentTypingState = false;
 let lastChatMsgCount = 0;
+let messagingInstance = null;
+let foregroundMsgBound = false;
+
+// Estado de "Retomar donde ibas" y salto por hash
+let ultimoTema = readLastTemaLocal();
+let pendingHashJumpDone = false;
+
+// Interactividad de comunidad (0 lecturas/escrituras extra en Firestore)
+let KUDOS_SENT = JSON.parse(localStorage.getItem(KUDOS_KEY) || "[]");
+let comunidadFiltroInst = "todos";
+let comunidadSoloOnline = false;
 
 // Estado del perfil del usuario actual
 let currentProfile = {
@@ -207,7 +229,6 @@ const chatMessageInput = document.getElementById("chatMessageInput");
 const chatSendBtn = document.getElementById("chatSendBtn");
 const chatStatus = document.getElementById("chatStatus");
 
-// Ancla original de #chatPanel para devolverlo al salir de la sección #chat
 const chatOriginalParent = chatPanel?.parentElement || null;
 const chatOriginalNextSibling = chatPanel?.nextSibling || null;
 
@@ -228,6 +249,200 @@ const profAlumnoForm = document.getElementById("profAlumnoForm");
 const profModalClose = document.getElementById("profModalClose");
 const profModalCancel = document.getElementById("profModalCancel");
 const profModalResetDone = document.getElementById("profModalResetDone");
+
+// --- Helpers de "Retomar donde ibas" y enlaces directos ---
+function readLastTemaLocal() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAST_TEMA_KEY) || "null");
+    if (raw && raw.id) return { id: String(raw.id), titulo: String(raw.titulo || "") };
+  } catch {}
+  return null;
+}
+
+function syncResumeBanner() {
+  const match = ultimoTema?.id ? TEMARIO_DATA.find(t => t.id === ultimoTema.id) : null;
+  if (match) {
+    window.shalomTemarioUI?.setResume?.({ id: match.id, titulo: match.titulo });
+  } else {
+    window.shalomTemarioUI?.clearResume?.();
+  }
+}
+
+async function saveLastTema(tema, { updateHash = false } = {}) {
+  if (!tema?.id) return;
+  const payload = { id: String(tema.id), titulo: String(tema.titulo || "") };
+  ultimoTema = payload;
+  try {
+    localStorage.setItem(LAST_TEMA_KEY, JSON.stringify({ ...payload, ts: Date.now() }));
+  } catch {}
+  if (updateHash) {
+    try {
+      history.replaceState(null, "", `#tema=${encodeURIComponent(payload.id)}`);
+    } catch {}
+  }
+  syncResumeBanner();
+
+  if (currentUser) {
+    try {
+      await setDoc(
+        doc(db, "progreso_alumnos", currentUser.uid),
+        {
+          ultimoTema: {
+            id: payload.id,
+            titulo: payload.titulo,
+            updatedAt: serverTimestamp()
+          }
+        },
+        { merge: true }
+      );
+    } catch {}
+  }
+}
+
+function openTemaById(temaId, { scroll = true } = {}) {
+  if (!temaId || !list) return false;
+  const card = Array.from(list.querySelectorAll(".tema-card")).find(
+    el => el.dataset.temaId === String(temaId)
+  );
+  if (!card) return false;
+
+  if (filterSel && filterSel.value !== "todos") {
+    const item = TEMARIO_DATA.find(t => t.id === String(temaId));
+    if (item && item.modulo !== filterSel.value) {
+      filterSel.value = "todos";
+      renderTemario();
+      return openTemaById(temaId, { scroll });
+    }
+  }
+
+  card.classList.add("open");
+  if (scroll) {
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  const item = TEMARIO_DATA.find(t => t.id === String(temaId));
+  if (item) saveLastTema(item);
+  return true;
+}
+
+async function copyTemaLink(temaId) {
+  const url = `${location.origin}${location.pathname}#tema=${encodeURIComponent(String(temaId))}`;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(url);
+    } else {
+      const tmp = document.createElement("textarea");
+      tmp.value = url;
+      tmp.setAttribute("readonly", "");
+      tmp.style.position = "fixed";
+      tmp.style.opacity = "0";
+      document.body.appendChild(tmp);
+      tmp.select();
+      document.execCommand("copy");
+      tmp.remove();
+    }
+    window.shalomTemarioUI?.showToast?.("Enlace del tema copiado.");
+  } catch {
+    window.shalomTemarioUI?.showToast?.(`Enlace listo: ${url}`);
+  }
+}
+
+window.addEventListener("temario:jump", e => {
+  const id = e?.detail?.id;
+  if (id) openTemaById(id, { scroll: true });
+});
+
+window.addEventListener("hashchange", () => {
+  const hashId = window.shalomTemarioUI?.getHashTemaId?.() || "";
+  if (hashId && currentUser) {
+    document.querySelector('#nav button[data-tab="temario"]')?.click();
+    openTemaById(hashId, { scroll: true });
+  }
+});
+
+// --- FCM / Notificaciones push en Firestore ---
+function getDeviceId() {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    id = (crypto?.randomUUID?.() || `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`).replace(/[^a-zA-Z0-9_-]/g, "_");
+    localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+
+function initMessagingForeground() {
+  if (foregroundMsgBound || !("serviceWorker" in navigator)) return;
+  try {
+    messagingInstance = getMessaging(app);
+    foregroundMsgBound = true;
+    onMessage(messagingInstance, payload => {
+      const n = payload?.notification || {};
+      const title = n.title || "Clases de Musica Shalom";
+      const body = n.body || "";
+      const url = payload?.data?.url || "./";
+      if (document.visibilityState !== "visible" && Notification.permission === "granted") {
+        navigator.serviceWorker.ready.then(reg => {
+          reg.showNotification(title, {
+            body,
+            icon: "./imagenes y recursos/logodeappweb.jpg",
+            data: { url }
+          }).catch(() => {});
+        });
+      }
+    });
+  } catch {}
+}
+
+window.shalomRegisterFcmToken = async function({ vapidKey, registration, prefs } = {}) {
+  if (!currentUser) return "";
+  initMessagingForeground();
+  if (!messagingInstance) return "";
+  const reg = registration || await navigator.serviceWorker.ready;
+  const token = await getToken(messagingInstance, {
+    vapidKey: vapidKey || window.SHALOM_FCM_VAPID_KEY || VAPID_KEY,
+    serviceWorkerRegistration: reg
+  });
+  if (!token) return "";
+
+  const deviceId = getDeviceId();
+  await setDoc(
+    doc(db, "progreso_alumnos", currentUser.uid),
+    {
+      [`fcmTokens.${deviceId}`]: {
+        token,
+        platform: navigator.userAgent.slice(0, 80),
+        updatedAt: serverTimestamp()
+      },
+      notifPrefs: {
+        chat: prefs?.chat !== false,
+        temario: prefs?.temario !== false,
+        updates: prefs?.updates !== false
+      }
+    },
+    { merge: true }
+  );
+  return token;
+};
+
+window.shalomUnregisterFcmToken = async function() {
+  if (!currentUser) return;
+  const deviceId = getDeviceId();
+  await setDoc(
+    doc(db, "progreso_alumnos", currentUser.uid),
+    { [`fcmTokens.${deviceId}`]: deleteField() },
+    { merge: true }
+  );
+};
+
+window.addEventListener("notifications:prefs-changed", async e => {
+  if (!currentUser || !e?.detail) return;
+  try {
+    await setDoc(
+      doc(db, "progreso_alumnos", currentUser.uid),
+      { notifPrefs: e.detail },
+      { merge: true }
+    );
+  } catch {}
+});
 
 function escapeHtml(str = "") {
   return String(str)
@@ -283,7 +498,6 @@ function syncBrandAndNavAvatars() {
   const displayName = currentUser ? (savedName || fallbackName) : "";
   const label = displayName || currentUser?.email || "Perfil";
 
-  // 0. Nombre del usuario debajo de "Clases de Musica Shalom" en cabecera
   const brandTitle =
     document.querySelector(".brand-title") ||
     document.querySelector(".topbar h1") ||
@@ -301,7 +515,6 @@ function syncBrandAndNavAvatars() {
     brandUserName.style.display = displayName ? "block" : "none";
   }
 
-  // 1. Cabecera PC: prioriza .brand-badge (donde está la "S") y cae a .brand-logo
   const brandLogo =
     document.querySelector(".brand-badge") ||
     document.querySelector(".brand-logo") ||
@@ -348,7 +561,6 @@ function syncBrandAndNavAvatars() {
     }
   }
 
-  // 2. Barra inferior móvil / nav: círculo en Perfil al iniciar sesión
   const profileButtons = document.querySelectorAll(
     '[data-mobile-tab="perfil"], #nav button[data-tab="perfil"]'
   );
@@ -430,7 +642,6 @@ function syncChatAvatars() {
   window.dispatchEvent(new CustomEvent("chat:avatars", { detail }));
 }
 
-// --- Helpers de UI del chat (typing, unread, empty) ---
 function emitChatTyping(typing, label = "Escribiendo...") {
   const active = Boolean(typing);
   const safeLabel =
@@ -499,9 +710,7 @@ async function setTypingFlagInCloud(isTyping) {
       },
       { merge: true }
     );
-  } catch {
-    // ignorar errores transitorios de escritura de typing
-  }
+  } catch {}
 }
 
 function scheduleTypingStop() {
@@ -511,7 +720,6 @@ function scheduleTypingStop() {
   }, 1400);
 }
 
-// --- Presencia en línea ---
 function getPresenceInfo(docData) {
   if (!docData) return { online: false, label: "Desconectado" };
   const isFlagOnline = Boolean(docData.isOnline);
@@ -543,9 +751,7 @@ async function touchPresence(online = true) {
       },
       { merge: true }
     );
-  } catch {
-    // silencio si la pestaña se está cerrando
-  }
+  } catch {}
 }
 
 function startPresenceHeartbeat() {
@@ -615,7 +821,6 @@ function syncPerfilConfigVisibility() {
   }
 }
 
-// --- Chat (sección dedicada en nav + panel en Temario, independiente) ---
 function isTemarioTabActive() {
   const temarioSection = document.getElementById("temario");
   if (temarioSection?.classList.contains("active")) return true;
@@ -1020,7 +1225,6 @@ window.shalomLiveChat = {
   }
 };
 
-// Vaciar chat por lotes (getDocs + writeBatch)
 chatClearBtn?.addEventListener("click", async () => {
   if (!currentUser || !activeChatAlumnoUid) return;
   if (!confirm("¿Vaciar todos los mensajes de este chat?")) return;
@@ -1047,7 +1251,6 @@ chatClearBtn?.addEventListener("click", async () => {
   }
 });
 
-// Re-evaluar visibilidad del chat y avatares al cambiar de pestaña (escritorio y móvil)
 document.addEventListener("click", e => {
   const target = e.target;
   if (!(target instanceof Element)) return;
@@ -1063,7 +1266,6 @@ document.addEventListener("click", e => {
   }
 });
 
-// --- Editor del Quiz (Firestore en tiempo real) ---
 function syncQuizBankToUI() {
   const grouped = { piano: [], guitarra: [], bajo: [] };
   QUIZ_DOCS.forEach(d => {
@@ -1264,7 +1466,6 @@ quizSeedBtn?.addEventListener("click", async () => {
   }
 });
 
-// Escucha global del banco de preguntas del Quiz (público en lectura, solo profesor edita)
 const qQuizAll = query(quizCol, orderBy("createdAt", "asc"));
 onSnapshot(
   qQuizAll,
@@ -1277,7 +1478,6 @@ onSnapshot(
   }
 );
 
-// Carga imagen desde archivo para recortar en el navegador
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith("image/")) {
@@ -1297,15 +1497,12 @@ function loadImageFromFile(file) {
   });
 }
 
-// Recorte con encuadre (X, Y, zoom) + compresión gratuita en <canvas> (256x256 JPEG)
 function renderCroppedAvatarDataUrl(img, { x = 50, y = 25, zoom = 100 }, size = 256) {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("Tu navegador no soporta canvas.");
-  }
+  if (!ctx) throw new Error("Tu navegador no soporta canvas.");
 
   const scale = Math.max(1, Number(zoom) / 100);
   const baseSide = Math.min(img.width, img.height);
@@ -1346,7 +1543,6 @@ function applyCropPreview() {
   renderAvatarPreview();
 }
 
-// Evitar que el piano suene al escribir
 temaForm?.addEventListener("keydown", e => e.stopPropagation());
 profLoginForm?.addEventListener("keydown", e => e.stopPropagation());
 alumnoLoginForm?.addEventListener("keydown", e => e.stopPropagation());
@@ -1355,7 +1551,6 @@ profAlumnoForm?.addEventListener("keydown", e => e.stopPropagation());
 deleteAccountForm?.addEventListener("keydown", e => e.stopPropagation());
 chatSendForm?.addEventListener("keydown", e => e.stopPropagation());
 
-// Toggle del panel de configuración dentro de Perfil
 perfilGearBtn?.addEventListener("click", () => {
   if (!currentUser) return;
   setPerfilConfigOpen(!configPanelOpen);
@@ -1370,7 +1565,6 @@ configLogoutBtn?.addEventListener("click", () => {
   signOut(auth);
 });
 
-// Eventos del chat 1 a 1
 chatFab?.addEventListener("click", () => {
   if (!currentUser) return;
   setChatPanelOpen(!chatPanelOpen);
@@ -1428,7 +1622,6 @@ chatSendForm?.addEventListener("submit", async e => {
   }
 });
 
-// Eliminación segura de cuenta
 deleteAccountForm?.addEventListener("submit", async e => {
   e.preventDefault();
   if (!currentUser || !currentUser.email) return;
@@ -1544,6 +1737,40 @@ function renderAvatarPreview() {
   syncChatAvatars();
 }
 
+function getMusicalRank(pct = 0, esProfe = false) {
+  if (esProfe) return "GUÍA";
+  if (pct >= 90) return "MAESTRO";
+  if (pct >= 60) return "SOLISTA";
+  if (pct >= 25) return "ACORDE";
+  return "SEMILLA";
+}
+
+function toggleKudoCompanero(uid, nombre) {
+  if (!uid) return;
+  if (KUDOS_SENT.includes(uid)) {
+    KUDOS_SENT = KUDOS_SENT.filter(id => id !== uid);
+    window.shalomTemarioUI?.showToast?.(`Reacción retirada de ${nombre}`);
+  } else {
+    KUDOS_SENT.push(uid);
+    window.shalomTemarioUI?.showToast?.(`Pulse enviado a ${nombre}`);
+  }
+  localStorage.setItem(KUDOS_KEY, JSON.stringify(KUDOS_SENT));
+  renderComunidadPerfiles();
+  renderPerfilUI();
+}
+
+function abrirChatConMiembro(uid) {
+  if (!currentUser || !uid) return;
+  // Regla estricta: solo chat 1 a 1 Alumno <-> Profesor
+  if (!isProf && uid !== PROF_UID) return;
+  if (isProf && uid !== PROF_UID && chatAlumnoSelect) {
+    activeChatAlumnoUid = uid;
+    chatAlumnoSelect.value = uid;
+  }
+  document.querySelector('#nav button[data-tab="chat"]')?.click();
+  setTimeout(() => window.openChatSection?.(), 70);
+}
+
 function renderPerfilUI() {
   if (!perfilGuestMsg || !perfilContent) return;
 
@@ -1571,6 +1798,7 @@ function renderPerfilUI() {
   renderAvatarPreview();
 
   const { done, total, pct } = getProgressStats();
+  const rank = getMusicalRank(pct, isProf);
   const nombre = currentProfile.nombre || (isProf ? "Profesor Shalom" : (currentUser.email ? currentUser.email.split("@")[0] : "Alumno"));
   const photo = safePhotoData(currentProfile.photoData);
   const avatarHtml = photo
@@ -1598,12 +1826,21 @@ function renderPerfilUI() {
     ? `<div class="perfil-card-nota-profe"><strong>Nota del profesor:</strong> ${escapeHtml(currentProfile.notaProfesor)}</div>`
     : "";
 
+  const resumeTema = ultimoTema?.id ? TEMARIO_DATA.find(t => t.id === ultimoTema.id) : null;
+  const resumeBtnHtml = resumeTema
+    ? `<button class="tech-btn tech-btn-ghost" type="button" id="resumeTemaFromPerfilBtn">Retomar · ${escapeHtml(resumeTema.titulo)}</button>`
+    : "";
+
+  const chatBtnHtml = !isProf
+    ? `<button class="tech-btn tech-btn-cyan" type="button" id="chatProfeFromPerfilBtn">Chat con profesor</button>`
+    : "";
+
   if (miPerfilHeroCard) {
     miPerfilHeroCard.innerHTML = `
-      <article class="perfil-card-pro es-yo mi-perfil-hero">
+      <article class="perfil-card-pro es-yo mi-perfil-hero tech-hud">
         <div class="perfil-card-banner ${isProf ? "es-profe" : ""}">
-          <span class="perfil-card-pill">Tú · ${isProf ? "Profesor" : "Alumno"}</span>
-          <span class="perfil-card-pill">${isProf ? "Guía" : `${pct}%`}</span>
+          <span class="perfil-card-pill">ID · ${isProf ? "DOCENTE" : "ALUMNO"}</span>
+          <span class="perfil-card-pill">${escapeHtml(rank)} · ${isProf ? "LIVE" : `${pct}%`}</span>
         </div>
         <div class="perfil-card-avatar-wrap">${avatarHtml}</div>
         <div class="perfil-card-body">
@@ -1615,19 +1852,26 @@ function renderPerfilUI() {
           <div class="perfil-card-rol">${escapeHtml(rolTexto)}</div>
           <div class="perfil-card-correo">${escapeHtml(currentUser.email || "")}</div>
           <p class="perfil-card-bio">${escapeHtml(bioTexto)}</p>
+          <div class="perfil-kpis">
+            <div class="perfil-kpi"><strong>${done}/${total}</strong><span>Temas</span></div>
+            <div class="perfil-kpi"><strong>${skills.length}</strong><span>Skills</span></div>
+            <div class="perfil-kpi"><strong>${KUDOS_SENT.length}</strong><span>Pulses</span></div>
+          </div>
           <div class="perfil-card-tags">${tagsHtml}</div>
           ${notaHtml}
           <div class="mi-perfil-progress">
             <div class="mi-perfil-progress-top">
-              <span>Avance del temario</span>
-              <strong>${done} / ${total} temas (${pct}%)</strong>
+              <span>Telemetría del temario</span>
+              <strong>${done} / ${total} (${pct}%)</strong>
             </div>
             <div class="tp-track" style="background:#e2e8f0">
               <div class="tp-fill" style="width:${pct}%"></div>
             </div>
           </div>
           <div class="perfil-card-actions">
-            <button class="btn btn-dark" type="button" id="openConfigFromCardBtn">Editar perfil y configuración</button>
+            <button class="tech-btn tech-btn-dark" type="button" id="openConfigFromCardBtn">Configurar perfil</button>
+            ${chatBtnHtml}
+            ${resumeBtnHtml}
           </div>
         </div>
       </article>
@@ -1636,6 +1880,16 @@ function renderPerfilUI() {
     document.getElementById("openConfigFromCardBtn")?.addEventListener("click", () => {
       setPerfilConfigOpen(true);
       perfilConfigPanel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+
+    document.getElementById("chatProfeFromPerfilBtn")?.addEventListener("click", () => {
+      abrirChatConMiembro(PROF_UID);
+    });
+
+    document.getElementById("resumeTemaFromPerfilBtn")?.addEventListener("click", () => {
+      if (!resumeTema) return;
+      document.querySelector('#nav button[data-tab="temario"]')?.click();
+      setTimeout(() => openTemaById(resumeTema.id, { scroll: true }), 70);
     });
   }
 }
@@ -1678,7 +1932,6 @@ function updateProgress() {
   renderPerfilUI();
 }
 
-// Modal de habilidades y gestión del profesor
 function cerrarModalProfesor() {
   alumnoEditandoModal = null;
   habilidadesSeleccionadas = [];
@@ -1777,7 +2030,6 @@ profAlumnoForm?.addEventListener("submit", async e => {
   cerrarModalProfesor();
 });
 
-// Tarjetas verticales de comunidad
 function renderComunidadPerfiles() {
   if (!comunidadPerfilBox || !comunidadList || !comunidadCount) return;
 
@@ -1789,16 +2041,66 @@ function renderComunidadPerfiles() {
   comunidadPerfilBox.style.display = "flex";
   const totalActual = TEMARIO_DATA.length;
 
-  const miembros = [...ALUMNOS_PROGRESO].sort((a, b) => {
-    if (a.id === PROF_UID) return -1;
-    if (b.id === PROF_UID) return 1;
-    return (b.pct || 0) - (a.pct || 0);
+  let toolbar = document.getElementById("comunidadFilterBar");
+  if (!toolbar) {
+    toolbar = document.createElement("div");
+    toolbar.id = "comunidadFilterBar";
+    toolbar.className = "comunidad-toolbar";
+    comunidadList.parentElement?.insertBefore(toolbar, comunidadList);
+  }
+
+  const instOptions = ["todos", "Piano", "Guitarra", "Bajo"];
+  toolbar.innerHTML = `
+    <div class="comunidad-pills">
+      ${instOptions.map(inst => `
+        <button type="button" class="comunidad-pill-btn ${comunidadFiltroInst === inst ? "active" : ""}" data-inst-filter="${inst}">
+          ${inst === "todos" ? "TODOS" : inst.toUpperCase()}
+        </button>
+      `).join("")}
+    </div>
+    <button type="button" class="comunidad-pill-btn online-toggle ${comunidadSoloOnline ? "active" : ""}" id="comunidadOnlineToggle">
+      <span class="presence-dot online"></span>
+      ONLINE
+    </button>
+  `;
+
+  toolbar.querySelectorAll("[data-inst-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      comunidadFiltroInst = btn.getAttribute("data-inst-filter") || "todos";
+      renderComunidadPerfiles();
+    });
   });
 
-  comunidadCount.textContent = `${miembros.length} ${miembros.length === 1 ? "miembro" : "miembros"}`;
+  toolbar.querySelector("#comunidadOnlineToggle")?.addEventListener("click", () => {
+    comunidadSoloOnline = !comunidadSoloOnline;
+    renderComunidadPerfiles();
+  });
+
+  const miembros = [...ALUMNOS_PROGRESO]
+    .filter(m => {
+      const esProfe = m.id === PROF_UID;
+      const presence = getPresenceInfo(m);
+      if (comunidadSoloOnline && !presence.online) return false;
+      if (comunidadFiltroInst !== "todos" && !esProfe) {
+        const inst = (m.instrumentoPrincipal || "").toLowerCase();
+        if (inst !== comunidadFiltroInst.toLowerCase()) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => {
+      if (a.id === PROF_UID) return -1;
+      if (b.id === PROF_UID) return 1;
+      const aOnline = getPresenceInfo(a).online ? 1 : 0;
+      const bOnline = getPresenceInfo(b).online ? 1 : 0;
+      if (bOnline !== aOnline) return bOnline - aOnline;
+      return (b.pct || 0) - (a.pct || 0);
+    });
+
+  const onlineTotal = ALUMNOS_PROGRESO.filter(m => getPresenceInfo(m).online).length;
+  comunidadCount.textContent = `${miembros.length} nodos · ${onlineTotal} online`;
 
   if (!miembros.length) {
-    comunidadList.innerHTML = `<div style="color:var(--muted);font-size:.9rem;">Aún no hay perfiles publicados.</div>`;
+    comunidadList.innerHTML = `<div style="color:var(--muted);font-size:.9rem;">Sin perfiles en este filtro.</div>`;
     return;
   }
 
@@ -1812,6 +2114,7 @@ function renderComunidadPerfiles() {
         ? TEMARIO_DATA.filter(t => doneIds.includes(t.id)).length
         : (m.doneCount || 0);
       const pctActual = totalActual ? Math.round((doneActual / totalActual) * 100) : (m.pct || 0);
+      const rank = getMusicalRank(pctActual, esProfe);
 
       const nombre = m.nombre || (esProfe ? "Profesor Shalom" : (m.email ? m.email.split("@")[0] : "Alumno"));
       const photo = safePhotoData(m.photoData);
@@ -1840,18 +2143,37 @@ function renderComunidadPerfiles() {
         ? `<div class="perfil-card-nota-profe"><strong>Nota del profesor:</strong> ${escapeHtml(m.notaProfesor)}</div>`
         : "";
 
-      const editarBtn = esYo
-        ? `<button class="btn btn-dark" type="button" data-editar-yo>Editar perfil</button>`
+      const kudoActive = KUDOS_SENT.includes(m.id);
+      const kudoBtn = !esYo
+        ? `<button class="tech-btn tech-btn-pulse ${kudoActive ? "active" : ""}" type="button" data-kudo-id="${escapeHtml(m.id)}" data-kudo-name="${escapeHtml(nombre)}">${kudoActive ? "★ Pulse enviado" : "⚡ Enviar pulse"}</button>`
         : "";
+
+      // Regla estricta: Alumno solo chatea con Profesor; Profesor puede chatear con cualquier Alumno.
+      const puedeChatear = !esYo && (isProf || esProfe);
+      const chatBtn = puedeChatear
+        ? `<button class="tech-btn tech-btn-cyan" type="button" data-chat-id="${escapeHtml(m.id)}">Abrir chat 1:1</button>`
+        : "";
+
+      const editarBtn = esYo
+        ? `<button class="tech-btn tech-btn-dark" type="button" data-editar-yo>Editar perfil</button>`
+        : "";
+
       const profeBtn = isProf && !esProfe
-        ? `<button class="btn btn-teal" type="button" data-habilidades-id="${escapeHtml(m.id)}">Habilidades</button>`
+        ? `<button class="tech-btn tech-btn-ghost" type="button" data-habilidades-id="${escapeHtml(m.id)}">Skills</button>`
+        : "";
+
+      const meterHtml = !esProfe
+        ? `<div class="card-telemetry">
+             <div class="card-telemetry-row"><span>SYNC</span><strong>${pctActual}%</strong></div>
+             <div class="card-telemetry-track"><div class="card-telemetry-fill" style="width:${pctActual}%"></div></div>
+           </div>`
         : "";
 
       return `
-        <article class="perfil-card-pro ${esYo ? "es-yo" : ""}">
+        <article class="perfil-card-pro tech-hud ${esYo ? "es-yo" : ""} ${esProfe ? "es-profe-card" : ""} ${presence.online ? "is-online" : ""}">
           <div class="perfil-card-banner ${esProfe ? "es-profe" : ""}">
-            <span class="perfil-card-pill">${esYo ? "Tú" : (esProfe ? "Profesor" : "Compañero")}</span>
-            <span class="perfil-card-pill">${esProfe ? "Guía" : `${pctActual}%`}</span>
+            <span class="perfil-card-pill">${esYo ? "YOU" : (esProfe ? "DOCENTE" : rank)}</span>
+            <span class="perfil-card-pill">${esProfe ? "CORE" : `${pctActual}%`}</span>
           </div>
           <div class="perfil-card-avatar-wrap">${avatarHtml}</div>
           <div class="perfil-card-body">
@@ -1863,9 +2185,10 @@ function renderComunidadPerfiles() {
             <div class="perfil-card-rol">${escapeHtml(rolTexto)}</div>
             ${m.email ? `<div class="perfil-card-correo">${escapeHtml(m.email)}</div>` : ""}
             <p class="perfil-card-bio">${escapeHtml(bioTexto)}</p>
+            ${meterHtml}
             <div class="perfil-card-tags">${tagsHtml}</div>
             ${notaHtml}
-            <div class="perfil-card-actions">${editarBtn}${profeBtn}</div>
+            <div class="perfil-card-actions">${editarBtn}${chatBtn}${kudoBtn}${profeBtn}</div>
           </div>
         </article>
       `;
@@ -1875,6 +2198,21 @@ function renderComunidadPerfiles() {
   comunidadList.querySelector("[data-editar-yo]")?.addEventListener("click", () => {
     setPerfilConfigOpen(true);
     perfilConfigPanel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  comunidadList.querySelectorAll("[data-chat-id]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-chat-id");
+      if (id) abrirChatConMiembro(id);
+    });
+  });
+
+  comunidadList.querySelectorAll("[data-kudo-id]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const id = btn.getAttribute("data-kudo-id");
+      const nombre = btn.getAttribute("data-kudo-name") || "compañero";
+      toggleKudoCompanero(id, nombre);
+    });
   });
 
   comunidadList.querySelectorAll("[data-habilidades-id]").forEach(btn => {
@@ -1957,11 +2295,13 @@ function renderTemario() {
   if (!list) return;
   if (!currentUser) {
     list.innerHTML = "";
+    window.shalomTemarioUI?.clearResume?.();
     return;
   }
   const filter = filterSel?.value || "todos";
   const items = TEMARIO_DATA.filter(t => filter === "todos" || t.modulo === filter);
   list.innerHTML = "";
+  syncResumeBanner();
 
   if (!items.length) {
     list.innerHTML = '<div class="hero-card" style="color:var(--muted)">Aún no hay temas publicados en este módulo.</div>';
@@ -1975,13 +2315,17 @@ function renderTemario() {
     const checked = TEMARIO_DONE.includes(t.id);
     const card = document.createElement("div");
     card.className = "tema-card" + (checked ? " done" : "");
+    card.dataset.temaId = String(t.id);
 
     const actionsHtml = isProf
       ? `<div class="tema-actions">
+           <button class="btn btn-ghost" type="button" data-link>Enlace</button>
            <button class="btn btn-ghost" type="button" data-edit>Editar</button>
            <button class="btn btn-ghost" type="button" data-del>Borrar</button>
          </div>`
-      : "";
+      : `<div class="tema-actions">
+           <button class="btn btn-ghost" type="button" data-link>Enlace</button>
+         </div>`;
 
     const imgUrl = safeImageUrl(t.imagen);
     const imgHtml = imgUrl
@@ -2010,6 +2354,7 @@ function renderTemario() {
       }
       card.classList.toggle("done", e.target.checked);
       updateProgress();
+      await saveLastTema(t);
 
       if (currentUser && !isProf) {
         await syncProgressToCloud();
@@ -2019,7 +2364,12 @@ function renderTemario() {
     });
 
     card.querySelector(".tema-trigger").addEventListener("click", () => {
-      card.classList.toggle("open");
+      const opening = !card.classList.toggle("open");
+      if (opening) saveLastTema(t, { updateHash: true });
+    });
+
+    card.querySelector("[data-link]")?.addEventListener("click", () => {
+      copyTemaLink(t.id);
     });
 
     if (isProf) {
@@ -2045,29 +2395,28 @@ function renderTemario() {
     list.append(card);
   });
 
+  if (!pendingHashJumpDone) {
+    const hashId = window.shalomTemarioUI?.getHashTemaId?.() || "";
+    if (hashId && TEMARIO_DATA.some(t => t.id === hashId)) {
+      pendingHashJumpDone = true;
+      document.querySelector('#nav button[data-tab="temario"]')?.click();
+      setTimeout(() => openTemaById(hashId, { scroll: true }), 80);
+    }
+  }
+
   updateProgress();
   renderProfProgress();
   renderComunidadPerfiles();
 }
 
 function clearListeners() {
-  if (unsubTemario) {
-    unsubTemario();
-    unsubTemario = null;
-  }
-  if (unsubProgreso) {
-    unsubProgreso();
-    unsubProgreso = null;
-  }
-  if (unsubAlumnoDoc) {
-    unsubAlumnoDoc();
-    unsubAlumnoDoc = null;
-  }
+  if (unsubTemario) { unsubTemario(); unsubTemario = null; }
+  if (unsubProgreso) { unsubProgreso(); unsubProgreso = null; }
+  if (unsubAlumnoDoc) { unsubAlumnoDoc(); unsubAlumnoDoc = null; }
   clearChatListener();
   stopPresenceHeartbeat();
 }
 
-// ESTADO DE LOGIN (PROFESOR O ALUMNO)
 onAuthStateChanged(auth, async user => {
   clearListeners();
   activeChatAlumnoUid = null;
@@ -2123,6 +2472,8 @@ onAuthStateChanged(auth, async user => {
 
   if (currentUser) {
     startPresenceHeartbeat();
+    initMessagingForeground();
+    window.shalomNotifications?.refreshUI?.();
 
     const qTem = query(temarioCol, orderBy("createdAt", "asc"));
     unsubTemario = onSnapshot(
@@ -2143,9 +2494,8 @@ onAuthStateChanged(auth, async user => {
     const mySnap = await getDoc(myRef);
     if (mySnap.exists()) {
       const d = mySnap.data();
-      if (!isProf) {
-        TEMARIO_DONE = Array.isArray(d.doneIds) ? d.doneIds : [];
-      }
+      if (!isProf) TEMARIO_DONE = Array.isArray(d.doneIds) ? d.doneIds : [];
+      if (d.ultimoTema?.id) ultimoTema = { id: String(d.ultimoTema.id), titulo: String(d.ultimoTema.titulo || "") };
       currentProfile = {
         nombre: d.nombre || "",
         instrumentoPrincipal: d.instrumentoPrincipal || "Piano",
@@ -2155,6 +2505,7 @@ onAuthStateChanged(auth, async user => {
         habilidadesProfe: Array.isArray(d.habilidadesProfe) ? d.habilidadesProfe : [],
         notaProfesor: d.notaProfesor || ""
       };
+      syncResumeBanner();
       syncBrandAndNavAvatars();
       syncChatAvatars();
     } else if (!isProf) {
@@ -2166,6 +2517,7 @@ onAuthStateChanged(auth, async user => {
         if (d.exists()) {
           const data = d.data();
           TEMARIO_DONE = Array.isArray(data.doneIds) ? data.doneIds : [];
+          if (data.ultimoTema?.id) ultimoTema = { id: String(data.ultimoTema.id), titulo: String(data.ultimoTema.titulo || "") };
           currentProfile = {
             nombre: data.nombre || "",
             instrumentoPrincipal: data.instrumentoPrincipal || "Piano",
@@ -2175,6 +2527,7 @@ onAuthStateChanged(auth, async user => {
             habilidadesProfe: Array.isArray(data.habilidadesProfe) ? data.habilidadesProfe : [],
             notaProfesor: data.notaProfesor || ""
           };
+          syncResumeBanner();
           syncBrandAndNavAvatars();
           syncChatAvatars();
           renderTemario();
@@ -2212,7 +2565,6 @@ onAuthStateChanged(auth, async user => {
   syncChatVisibility();
 });
 
-// Eventos de foto de perfil
 perfilFotoFile?.addEventListener("change", async e => {
   const file = e.target.files?.[0];
   if (!file || !currentUser) return;
@@ -2270,7 +2622,6 @@ perfilFotoRemove?.addEventListener("click", () => {
   }
 });
 
-// Guardar datos + foto de perfil en Firestore
 perfilForm?.addEventListener("submit", async e => {
   e.preventDefault();
   if (!currentUser) return;
@@ -2280,14 +2631,8 @@ perfilForm?.addEventListener("submit", async e => {
   currentProfile.nivel = perfilNivel?.value || "Principiante";
   currentProfile.metaSemanal = (perfilMeta?.value || "").trim();
 
-  if (perfilSaveBtn) {
-    perfilSaveBtn.disabled = true;
-    perfilSaveBtn.textContent = "Guardando...";
-  }
-  if (perfilStatus) {
-    perfilStatus.style.color = "var(--muted)";
-    perfilStatus.textContent = "Guardando perfil...";
-  }
+  if (perfilSaveBtn) { perfilSaveBtn.disabled = true; perfilSaveBtn.textContent = "Guardando..."; }
+  if (perfilStatus) { perfilStatus.style.color = "var(--muted)"; perfilStatus.textContent = "Guardando perfil..."; }
 
   try {
     await syncProgressToCloud();
@@ -2295,37 +2640,19 @@ perfilForm?.addEventListener("submit", async e => {
     syncCropSlidersUI();
     syncBrandAndNavAvatars();
     syncChatAvatars();
-    if (perfilStatus) {
-      perfilStatus.style.color = "var(--emerald)";
-      perfilStatus.textContent = "Perfil guardado correctamente.";
-    }
+    if (perfilStatus) { perfilStatus.style.color = "var(--emerald)"; perfilStatus.textContent = "Perfil guardado correctamente."; }
   } catch (err) {
-    if (perfilStatus) {
-      perfilStatus.style.color = "#dc2626";
-      perfilStatus.textContent = `No se pudo guardar (${err?.code || "firestore"}).`;
-    }
+    if (perfilStatus) { perfilStatus.style.color = "#dc2626"; perfilStatus.textContent = `No se pudo guardar (${err?.code || "firestore"}).`; }
   } finally {
-    if (perfilSaveBtn) {
-      perfilSaveBtn.disabled = false;
-      perfilSaveBtn.textContent = "Guardar perfil";
-    }
+    if (perfilSaveBtn) { perfilSaveBtn.disabled = false; perfilSaveBtn.textContent = "Guardar perfil"; }
   }
 });
 
-perfilLogoutBtn?.addEventListener("click", () => {
-  setTypingFlagInCloud(false);
-  touchPresence(false);
-  signOut(auth);
-});
+perfilLogoutBtn?.addEventListener("click", () => { setTypingFlagInCloud(false); touchPresence(false); signOut(auth); });
 
-// Restablecer contraseña
 async function enviarResetPassword(inputEl) {
   const email = inputEl?.value.trim() || "";
-  if (!email) {
-    alert("Escribe primero el correo en el campo correspondiente.");
-    inputEl?.focus();
-    return;
-  }
+  if (!email) { alert("Escribe primero el correo en el campo correspondiente."); inputEl?.focus(); return; }
   try {
     await sendPasswordResetEmail(auth, email);
     alert(`Te enviamos un enlace para restablecer la contraseña a ${email}. Revisa también spam.`);
@@ -2334,58 +2661,32 @@ async function enviarResetPassword(inputEl) {
   }
 }
 
-// Login / reset / logout profesor
 profLoginForm?.addEventListener("submit", async e => {
   e.preventDefault();
-  try {
-    await signInWithEmailAndPassword(auth, profEmail.value.trim(), profPass.value);
-    profLoginForm.reset();
-  } catch (err) {
-    alert(`Error al entrar (${err.code || "auth"}): ${err.message}`);
-  }
+  try { await signInWithEmailAndPassword(auth, profEmail.value.trim(), profPass.value); profLoginForm.reset(); }
+  catch (err) { alert(`Error al entrar (${err.code || "auth"}): ${err.message}`); }
 });
 
 profResetBtn?.addEventListener("click", () => enviarResetPassword(profEmail));
-profLogout?.addEventListener("click", () => {
-  setTypingFlagInCloud(false);
-  touchPresence(false);
-  signOut(auth);
-});
+profLogout?.addEventListener("click", () => { setTypingFlagInCloud(false); touchPresence(false); signOut(auth); });
 
-// Login / registro / reset / logout alumno
 alumnoLoginForm?.addEventListener("submit", async e => {
   e.preventDefault();
-  try {
-    await signInWithEmailAndPassword(auth, alumnoEmail.value.trim(), alumnoPass.value);
-    alumnoLoginForm.reset();
-  } catch (err) {
-    alert(`Error al entrar (${err.code || "auth"}): ${err.message}`);
-  }
+  try { await signInWithEmailAndPassword(auth, alumnoEmail.value.trim(), alumnoPass.value); alumnoLoginForm.reset(); }
+  catch (err) { alert(`Error al entrar (${err.code || "auth"}): ${err.message}`); }
 });
 
 alumnoRegisterBtn?.addEventListener("click", async () => {
   const email = alumnoEmail?.value.trim() || "";
   const pass = alumnoPass?.value || "";
-  if (!email || pass.length < 6) {
-    alert("Escribe un correo y una contraseña de al menos 6 caracteres.");
-    return;
-  }
-  try {
-    await createUserWithEmailAndPassword(auth, email, pass);
-    alumnoLoginForm?.reset();
-  } catch (err) {
-    alert(`No se pudo crear la cuenta (${err.code || "auth"}): ${err.message}`);
-  }
+  if (!email || pass.length < 6) { alert("Escribe un correo y una contraseña de al menos 6 caracteres."); return; }
+  try { await createUserWithEmailAndPassword(auth, email, pass); alumnoLoginForm?.reset(); }
+  catch (err) { alert(`No se pudo crear la cuenta (${err.code || "auth"}): ${err.message}`); }
 });
 
 alumnoResetBtn?.addEventListener("click", () => enviarResetPassword(alumnoEmail));
-alumnoLogout?.addEventListener("click", () => {
-  setTypingFlagInCloud(false);
-  touchPresence(false);
-  signOut(auth);
-});
+alumnoLogout?.addEventListener("click", () => { setTypingFlagInCloud(false); touchPresence(false); signOut(auth); });
 
-// CREAR O EDITAR TEMA EN LA NUBE
 temaForm?.addEventListener("submit", async e => {
   e.preventDefault();
   if (!isProf) return;
@@ -2401,11 +2702,8 @@ temaForm?.addEventListener("submit", async e => {
   };
 
   try {
-    if (editTemaId) {
-      await updateDoc(doc(db, "temario", editTemaId), payload);
-    } else {
-      await addDoc(temarioCol, { ...payload, createdAt: Date.now() });
-    }
+    if (editTemaId) await updateDoc(doc(db, "temario", editTemaId), payload);
+    else await addDoc(temarioCol, { ...payload, createdAt: Date.now() });
     resetEditor();
   } catch {
     alert("No tienes permiso para guardar. Revisa las Reglas de Firestore.");
@@ -2418,10 +2716,7 @@ filterSel?.addEventListener("change", renderTemario);
 tReset?.addEventListener("click", async () => {
   if (!confirm("¿Reiniciar tus casillas de progreso?")) return;
   TEMARIO_DONE = [];
-  if (currentUser && !isProf) {
-    await syncProgressToCloud();
-  } else {
-    saveDoneLocal();
-  }
+  if (currentUser && !isProf) await syncProgressToCloud();
+  else saveDoneLocal();
   renderTemario();
 });

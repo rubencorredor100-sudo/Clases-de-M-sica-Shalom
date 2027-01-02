@@ -850,6 +850,11 @@ body.chat-fullscreen-active .dudas-fab {
   box-shadow: 0 14px 32px rgba(13, 148, 136, 0.14);
 }
 
+.perfil-card-pro.is-online {
+  border-color: rgba(34, 197, 94, 0.48);
+  box-shadow: 0 14px 32px rgba(34, 197, 94, 0.12);
+}
+
 .perfil-card-banner {
   height: 92px;
   background: linear-gradient(135deg, var(--dark) 0%, #134e4a 58%, var(--emerald) 100%);
@@ -952,6 +957,36 @@ body.chat-fullscreen-active .dudas-fab {
   overflow-wrap: anywhere;
 }
 
+/* KPIs DEL PERFIL */
+.perfil-kpis {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  margin-top: 0.3rem;
+}
+
+.perfil-kpi {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.5rem 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.perfil-kpi strong {
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
+.perfil-kpi span {
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .perfil-card-tags {
   display: flex;
   flex-wrap: wrap;
@@ -1002,6 +1037,51 @@ body.chat-fullscreen-active .dudas-fab {
 
 .perfil-card-actions .btn {
   width: 100%;
+}
+
+/* BARRA DE FILTROS Y REACCIÓN DE ÁNIMO EN COMUNIDAD */
+.comunidad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.9rem;
+}
+
+.comunidad-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.comunidad-pill-btn {
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.36rem 0.78rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.16s ease;
+}
+
+.comunidad-pill-btn:hover {
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+.comunidad-pill-btn.active {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: #5eead4;
+}
+
+.kudo-btn.active {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
 }
 
 /* Modal de habilidades del profesor (tema Shalom) */
@@ -1630,11 +1710,6 @@ body.chat-fullscreen-active #chat .dudas-panel.chat-panel.open.embedded,
   z-index: 9999;
 }
 
-
-
-
-
-
 .brand-badge.has-user-avatar,
 .brand-logo.has-user-avatar {
   padding: 0;
@@ -1677,12 +1752,6 @@ body.chat-fullscreen-active #chat .dudas-panel.chat-panel.open.embedded,
   background: #0f141a;
 }
 
-
-
-
-
-
-
 #nav button[data-tab="perfil"] {
   display: inline-flex;
   align-items: center;
@@ -1718,44 +1787,11 @@ body.chat-fullscreen-active #chat .dudas-panel.chat-panel.open.embedded,
   background: #0f141a;
 }
 
-
-
-#nav button[data-tab="perfil"] .nav-avatar-ring {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  border-radius: 999px;
-  padding: 2px;
-  background: linear-gradient(135deg, #2dd4bf, #38bdf8);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  flex-shrink: 0;
-  line-height: 1;
-}
-
-#nav button[data-tab="perfil"] .nav-avatar-ring img {
-  width: 100%;
-  height: 100%;
-  border-radius: 999px;
-  object-fit: cover;
-  display: block;
-  background: #0f141a;
-}
-
-
-
-
 #nav button[data-tab="perfil"] > :not(.nav-avatar-ring) {
   line-height: 1;
   display: inline-flex;
   align-items: center;
 }
-
-
-
 
 /* Cabecera: apilar título y nombre sin romper el aro */
 .topbar .brand {
@@ -1816,4 +1852,262 @@ body.chat-fullscreen-active #chat .dudas-panel.chat-panel.open.embedded,
     font-size: 0.68rem;
     padding: 1px 7px;
   }
+}
+
+/* NUEVAS MEJORAS: PERFIL KPIs, COMUNIDAD INTERACTIVA Y ONLINE */
+.perfil-card-pro.is-online {
+  border-color: rgba(34, 197, 94, 0.48);
+  box-shadow: 0 14px 32px rgba(34, 197, 94, 0.12);
+}
+
+.perfil-kpis {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+  margin-top: 0.3rem;
+}
+
+.perfil-kpi {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.5rem 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.perfil-kpi strong {
+  font-size: 0.96rem;
+  color: var(--ink);
+}
+
+.perfil-kpi span {
+  font-size: 0.7rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.comunidad-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.9rem;
+}
+
+.comunidad-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.comunidad-pill-btn {
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 0.36rem 0.78rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.16s ease;
+}
+
+.comunidad-pill-btn:hover {
+  border-color: var(--emerald);
+  color: var(--emerald);
+}
+
+.comunidad-pill-btn.active {
+  background: var(--dark);
+  border-color: var(--dark);
+  color: #5eead4;
+}
+
+.kudo-btn.active {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #f59e0b;
+}
+
+/* === SHALOM HUD OVERRIDE (COMUNIDAD TECNOLÓGICA) === */
+#comunidadPerfilBox:not([style*="display: none"]) {
+  background:
+    radial-gradient(circle at 95% 0%, rgba(45, 212, 191, 0.14), transparent 40%),
+    linear-gradient(180deg, #ffffff 0%, #f4f8f9 100%);
+  border-color: rgba(13, 148, 136, 0.28);
+}
+
+.comunidad-toolbar {
+  padding: 0.55rem 0.7rem;
+  border-radius: 16px;
+  background: #0b1219;
+  border: 1px solid rgba(45, 212, 191, 0.28);
+  box-shadow: inset 0 0 24px rgba(13, 148, 136, 0.14);
+}
+
+.comunidad-pills {
+  gap: 0.35rem;
+}
+
+.comunidad-pill-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  border-radius: 10px;
+  padding: 0.42rem 0.78rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.comunidad-pill-btn:hover {
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+.comunidad-pill-btn.active {
+  background: linear-gradient(135deg, rgba(45, 212, 191, 0.24), rgba(56, 189, 248, 0.2));
+  border-color: #2dd4bf;
+  color: #5eead4;
+  box-shadow: 0 0 14px rgba(45, 212, 191, 0.26);
+}
+
+.tech-btn {
+  appearance: none;
+  border-radius: 12px;
+  padding: 0.62rem 0.9rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.tech-btn:hover {
+  transform: translateY(-2px);
+}
+
+.tech-btn-dark {
+  background: linear-gradient(135deg, #0b1219, #1b2836);
+  color: #e2e8f0;
+  border: 1px solid rgba(94, 234, 212, 0.35);
+  box-shadow: 0 8px 18px rgba(11, 18, 25, 0.22);
+}
+
+.tech-btn-dark:hover {
+  border-color: #2dd4bf;
+  color: #5eead4;
+}
+
+.tech-btn-cyan {
+  background: linear-gradient(135deg, #0891b2, #0d9488);
+  color: #ffffff;
+  border: 1px solid rgba(103, 232, 249, 0.55);
+  box-shadow: 0 0 18px rgba(13, 148, 136, 0.34);
+}
+
+.tech-btn-cyan:hover {
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+}
+
+.tech-btn-pulse {
+  background: #0f172a;
+  color: #cbd5e1;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+}
+
+.tech-btn-pulse:hover {
+  border-color: #f59e0b;
+  color: #fde68a;
+}
+
+.tech-btn-pulse.active {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #0b1016;
+  border-color: #fef08a;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.45);
+}
+
+.tech-btn-ghost {
+  background: rgba(15, 23, 42, 0.05);
+  color: #0f172a;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+}
+
+.tech-btn-ghost:hover {
+  border-color: #0d9488;
+  color: #0f766e;
+}
+
+.perfil-card-pro.tech-hud {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+}
+
+.perfil-card-pro.tech-hud:hover {
+  border-color: rgba(45, 212, 191, 0.65);
+  box-shadow: 0 18px 40px rgba(13, 148, 136, 0.18);
+}
+
+.perfil-card-pro.tech-hud .perfil-card-banner {
+  background:
+    linear-gradient(90deg, rgba(45, 212, 191, 0.12) 1px, transparent 1px),
+    linear-gradient(135deg, #090e14 0%, #0f292e 58%, #0d9488 100%);
+  background-size: 20px 20px, 100% 100%;
+}
+
+.perfil-card-pro.tech-hud .perfil-card-banner.es-profe {
+  background:
+    linear-gradient(90deg, rgba(165, 180, 252, 0.14) 1px, transparent 1px),
+    linear-gradient(135deg, #090e14 0%, #1e1b4b 55%, #4f46e5 100%);
+  background-size: 20px 20px, 100% 100%;
+}
+
+.card-telemetry {
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border-radius: 12px;
+  background: #0b1219;
+  color: #e2e8f0;
+  border: 1px solid rgba(45, 212, 191, 0.24);
+}
+
+.card-telemetry-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #5eead4;
+  margin-bottom: 0.3rem;
+}
+
+.card-telemetry-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.card-telemetry-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2dd4bf, #38bdf8);
+  border-radius: 999px;
+}
+
+.perfil-card-actions .tech-btn {
+  width: 100%;
 }
